@@ -172,14 +172,24 @@ const Relatorio = (() => {
       const r = resumo(v);
       const texto = `${titulo(v)} · ${v.placa} · ${v.motorista} · ${fmtData(v.fim)} ${fmtHM(v.fim)} · ${textoResultado(v, r)}`;
       if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
-        try { await navigator.share({ files: [arquivo], title: titulo(v), text: texto }); }
-        catch (e) { if (e.name !== "AbortError") baixar(arquivo); }
-      } else baixar(arquivo);
+        try { await navigator.share({ files: [arquivo], title: titulo(v), text: texto }); return; }
+        catch (e) { if (e.name === "AbortError") return; }
+      }
+      await baixar(arquivo);
     } catch (e) {
       console.error(e); toast("Não consegui gerar o PDF. Tente de novo.");
     } finally { ocupado = false; }
   }
-  function baixar(arquivo) {
+  // Dentro de um artefato do Claude o download passa pelo próprio Claude.
+  let downloadsClaude = null;
+  if (window.claude && typeof window.claude.use === "function")
+    window.claude.use("downloads").then(d => { downloadsClaude = d; }).catch(() => {});
+  async function baixar(arquivo) {
+    if (downloadsClaude) {
+      try { await downloadsClaude.save({ filename: arquivo.name, data: arquivo }); toast("PDF salvo. Mande pelo WhatsApp como documento."); }
+      catch (e) { toast(e && e.code === "declined" ? "Download cancelado." : "Não deu para salvar o PDF aqui. Abra o app pelo link do site."); }
+      return;
+    }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(arquivo); a.download = arquivo.name;
     document.body.appendChild(a); a.click(); a.remove();

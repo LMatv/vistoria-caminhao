@@ -173,6 +173,12 @@ textarea{width:100%;min-height:64px;border:1.5px solid var(--linha);border-radiu
 .resultado button.cheio{background:#fff;color:var(--tinta)}
 .toast{bottom:96px;width:calc(100% - 32px);z-index:10;background:var(--tinta);color:#fff;border-radius:12px;padding:12px 14px;font-size:15px;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
 .toast.on{opacity:1;transform:none}
+.pergunta{position:fixed;inset:0;z-index:20;background:#0e1612b3;display:grid;place-items:center;padding:24px}
+.pergunta-caixa{width:100%;max-width:380px;background:var(--papel);border-radius:18px;padding:20px;display:grid;gap:16px}
+.pergunta-caixa p{margin:0;font-size:18px;font-weight:600}
+.pergunta-acoes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pergunta-acoes button{min-height:52px;border-radius:12px;border:1.5px solid var(--linha);background:#fff;font-weight:600}
+.pergunta-acoes button.perigo{background:var(--defeito);border-color:var(--defeito);color:#fff}
 
 /* Relatório */
 .relatorio{padding:12px 12px 8px;display:grid;gap:12px}

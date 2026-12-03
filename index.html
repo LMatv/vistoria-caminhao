@@ -127,6 +127,12 @@
 </section>
 <section class="resultado" id="resultado" aria-live="assertive"></section>
 <div class="toast" id="toast" role="status"></div>
+<div class="pergunta" id="pergunta" role="alertdialog" aria-modal="true" aria-labelledby="pergunta-texto" hidden>
+  <div class="pergunta-caixa">
+    <p id="pergunta-texto"></p>
+    <div class="pergunta-acoes"><button id="pergunta-nao">Cancelar</button><button id="pergunta-sim" class="perigo">Sim</button></div>
+  </div>
+</div>
 
 <script src="vendor/jspdf.umd.min.js"></script>
 <script src="js/dados.js"></script>
