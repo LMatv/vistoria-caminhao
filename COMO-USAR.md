@@ -1,0 +1,44 @@
+# Vistoria Amazonas — como usar
+
+App de vistoria de caminhão (saída e retorno) que abre no navegador do celular.
+Foi feito a partir do protótipo `vistoria-caminhao.html`.
+
+## O que o app faz
+
+1. **Entrar**: o motorista digita o nome uma vez. O celular lembra o nome.
+2. **Início**: botões "Vistoria de saída" e "Vistoria de retorno", mais o **histórico** de vistorias feitas nesse celular.
+3. **Vistoria**: igual ao protótipo. Desenho do caminhão em 6 vistas, pontos numerados, 63 itens (OK / Atenção / Defeito, ou nível OK / Baixo / Completei).
+   - Foto obrigatória em pneus, extintor e limpeza, e em qualquer item com problema. A foto sai com data, hora e placa carimbadas.
+   - Tudo é salvo na hora. Se fechar o app no meio, aparece "Continuar" no início.
+4. **Resultado**: verde (liberado) ou vermelho (defeito em item crítico = não sair).
+5. **Relatório**: abre na tela e gera um **PDF com fotos** para mandar no WhatsApp ao gestor.
+
+Os dados ficam **só no celular** (não tem servidor nem nuvem). Se apagar os dados do navegador, as vistorias somem.
+
+## Abrir no celular (teste em casa, mesmo Wi-Fi)
+
+1. No PC, abra o PowerShell e rode:
+
+```powershell
+cd C:\Users\Usuario\Documents\vistoria-caminhao
+```
+
+```powershell
+node servidor.js
+```
+
+2. No celular (mesmo Wi-Fi do PC), abra o Chrome e digite: `http://192.168.1.244:8080`
+3. Se o Windows perguntar sobre o firewall do "Node.js", clique em **Permitir**.
+
+Nesse modo de teste o botão "Compartilhar PDF" **baixa** o PDF (vai para Downloads); daí é só mandar pelo WhatsApp como documento.
+Para aparecer o botão de compartilhar direto e "Instalar app" na tela inicial, o app precisa estar num endereço **https** (próximo passo: publicar no GitHub Pages, de graça).
+
+## Para quem for mexer no código
+
+- `app/` é o app inteiro (HTML, CSS e JavaScript puro, sem compilação).
+  - `js/dados.js`: lista de itens do checklist, vistas, pontos, frota (placas cadastradas), modelos e nomes sugeridos.
+  - `js/app.js`: telas e regras. `js/relatorio.js`: relatório e PDF. `js/banco.js`: banco no celular (IndexedDB). `js/fotos.js`: reduz e carimba as fotos.
+  - `sw.js` + `manifest.webmanifest`: funciona sem internet e pode ser instalado (só em https).
+- `servidor.js`: servidor local simples.
+- Para cadastrar mais caminhões, edite `FROTA` em `app/js/dados.js`.
+- Ao mudar arquivos do app, aumente o número em `CACHE = "vistoria-v1"` dentro de `app/sw.js` para os celulares pegarem a versão nova.

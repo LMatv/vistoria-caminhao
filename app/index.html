@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F5132">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vistoria">
+<title>Vistoria Amazonas</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icone-192.png">
+<link rel="apple-touch-icon" href="icons/icone-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ============ ENTRAR ============ -->
+  <section class="tela tela-login" id="tela-login" hidden>
+    <div class="marca">
+      <div class="logo" aria-hidden="true">🚚</div>
+      <h1>Vistoria Amazonas</h1>
+      <p>Checklist de saída e retorno do caminhão</p>
+    </div>
+    <form class="cartao" id="form-login" autocomplete="off">
+      <div class="campo">
+        <label for="login-nome">Qual é o seu nome?</label>
+        <input id="login-nome" list="lista-nomes" placeholder="Nome e sobrenome" autocapitalize="words" required minlength="3">
+        <datalist id="lista-nomes"></datalist>
+        <small>Seu nome vai em todas as vistorias e relatórios.</small>
+      </div>
+      <button class="btn-grande" type="submit">Entrar</button>
+    </form>
+  </section>
+
+  <!-- ============ INÍCIO ============ -->
+  <section class="tela tela-inicio" id="tela-inicio" hidden>
+    <header class="topo-inicio">
+      <div>
+        <small>Motorista</small>
+        <strong id="inicio-nome"></strong>
+      </div>
+      <button class="link-claro" id="btn-sair">Trocar</button>
+    </header>
+    <div class="inicio-corpo">
+      <div id="cartao-rascunho"></div>
+      <div class="novas">
+        <button class="btn-grande" data-nova="SAIDA"><span>▶</span> Vistoria de saída</button>
+        <button class="btn-grande escuro" data-nova="RETORNO"><span>⟲</span> Vistoria de retorno</button>
+      </div>
+      <h2 class="titulo-secao">Histórico</h2>
+      <ul class="historico" id="historico"></ul>
+    </div>
+  </section>
+
+  <!-- ============ VISTORIA (protótipo) ============ -->
+  <section class="tela tela-vistoria" id="tela-vistoria" hidden>
+    <header class="topo-vistoria">
+      <button class="voltar" id="vistoria-voltar" aria-label="Voltar ao início">‹</button>
+      <div class="placa" aria-label="Placa do caminhão"><i>BRASIL</i><b id="placa-topo">-------</b></div>
+      <div class="relogio">Duração<strong id="tempo">00:00</strong></div>
+      <div class="momento" role="group" aria-label="Tipo de vistoria">
+        <button id="m-saida" aria-pressed="true">Saída</button>
+        <button id="m-retorno" aria-pressed="false">Retorno</button>
+      </div>
+    </header>
+
+    <section class="ident" aria-label="Identificação da vistoria">
+      <div class="quando">
+        <div>Data<b id="id-data">--/--/----</b></div>
+        <div>Início<b id="id-hora">--:--</b></div>
+        <div>Gravados automaticamente<br>pelo celular</div>
+      </div>
+      <div class="campo largo">
+        <label>Motorista</label>
+        <div class="motorista-fixo" id="motorista-fixo"></div>
+      </div>
+      <div class="campo largo">
+        <label for="placa-in">Placa</label>
+        <input id="placa-in" maxlength="8" autocomplete="off" inputmode="text" aria-describedby="placa-msg">
+        <small id="placa-msg">Confira ou digite</small>
+      </div>
+      <div class="campo largo">
+        <label for="modelo-in">Modelo</label>
+        <input id="modelo-in" list="modelos" autocomplete="off">
+        <datalist id="modelos"></datalist>
+      </div>
+    </section>
+
+    <div class="progresso"><strong id="prog-n">0 de 0</strong><span>itens verificados</span></div>
+    <div class="barra" aria-hidden="true"><div id="prog-barra"></div></div>
+
+    <nav class="vistas" id="vistas" role="tablist" aria-label="Lados do caminhão"></nav>
+
+    <section class="palco">
+      <h2 id="vista-titulo"></h2>
+      <p class="dica">Toque em cada ponto e diga como está essa parte do caminhão.</p>
+      <div class="diagrama" id="diagrama"></div>
+    </section>
+
+    <ul class="pontos" id="lista-pontos"></ul>
+    <div class="espaco"></div>
+
+    <div class="rodape"><button class="finalizar" id="finalizar" disabled>Finalizar vistoria</button></div>
+  </section>
+
+  <!-- ============ RELATÓRIO ============ -->
+  <section class="tela tela-relatorio" id="tela-relatorio" hidden>
+    <header class="topo-inicio">
+      <button class="voltar" id="relatorio-voltar" aria-label="Voltar ao início">‹</button>
+      <div><small>Relatório</small><strong id="relatorio-titulo"></strong></div>
+    </header>
+    <div class="relatorio" id="relatorio"></div>
+    <div class="rodape rodape-duplo">
+      <button class="finalizar" id="btn-compartilhar">Compartilhar PDF</button>
+    </div>
+  </section>
+</div>
+
+<!-- Camadas por cima (fixas na tela) -->
+<div class="veu" id="veu"></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-titulo">
+  <div class="sheet-topo"><div class="alca"></div><h3 id="sheet-titulo"></h3><p id="sheet-sub"></p></div>
+  <div class="sheet-corpo" id="sheet-corpo"></div>
+  <div class="sheet-pe"><button id="sheet-fechar">Pronto</button></div>
+</section>
+<section class="resultado" id="resultado" aria-live="assertive"></section>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="js/dados.js"></script>
+<script src="js/desenhos.js"></script>
+<script src="js/banco.js"></script>
+<script src="js/fotos.js"></script>
+<script src="js/relatorio.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
