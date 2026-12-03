@@ -196,3 +196,16 @@ textarea{width:100%;min-height:64px;border:1.5px solid var(--linha);border-radiu
 .rel-item .fotos{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
 .rel-item .fotos img{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--linha)}
 .btn-excluir{border:0;background:none;color:var(--defeito);font-weight:600;text-decoration:underline;padding:12px;min-height:48px}
+
+/* Entrar tocando no nome + gestão de motoristas */
+.titulo-login{margin:0;font-family:var(--cond);font-size:24px}
+.lista-nomes{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:52vh;overflow-y:auto}
+.lista-nomes button{width:100%;min-height:60px;display:flex;align-items:center;gap:12px;text-align:left;border:2px solid var(--linha);background:var(--papel);border-radius:14px;padding:8px 12px;font-weight:600;font-size:18px}
+.lista-nomes button.atual{border-color:var(--verde)}
+.lista-nomes .inicial{flex:none;width:40px;height:40px;border-radius:50%;background:var(--verde);color:#fff;display:grid;place-items:center;font-family:var(--cond);font-size:20px}
+.lista-nomes .vazio,.lista-gestor .vazio{color:var(--suave);font-size:15px;padding:8px 2px}
+.link-gestor{align-self:center;border:0;background:none;color:var(--suave);text-decoration:underline;font-size:15px;min-height:44px;padding:0 8px}
+.aviso-master{margin:0;font-size:15px}
+.lista-gestor{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.lista-gestor li{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--papel);border:1px solid var(--linha);border-radius:14px;padding:8px 8px 8px 14px;min-height:60px;font-weight:600}
+.lista-gestor .excluir{flex:none;min-height:44px;border-radius:10px;border:1.5px solid var(--defeito);background:#fff;color:var(--defeito);font-weight:600;padding:0 14px}
