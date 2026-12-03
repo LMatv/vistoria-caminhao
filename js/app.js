@@ -78,13 +78,20 @@ async function rotear() {
   if (partes[0] !== "motoristas") gestorLiberado = false;
   // Quem foi excluído pelo gestor precisa escolher o nome de novo.
   if (usuario() && !cadastrado(usuario())) localStorage.removeItem("vc.usuario");
-  if (!usuario() && !["entrar", "motoristas"].includes(partes[0])) return ir("/entrar", true);
+  if (!usuario() && !["entrar", "motoristas", "gestor", "vincular"].includes(partes[0])) return ir("/entrar", true);
+  // Com servidor, a lista de motoristas é do gestor (no servidor), não mais deste celular.
+  if (Nuvem.ativa && partes[0] === "motoristas") return ir("/gestor", true);
   if (partes[0] !== "resultado") esconderResultado();
   if (partes[0] !== "vistoria" || !params.get("p")) fecharSheetVisual();
 
   switch (partes[0]) {
     case "entrar": return telaEntrar();
     case "motoristas": return telaMotoristas();
+    case "vincular": return telaVincular(resto);
+    case "gestor": {
+      const sub = { motoristas: Gestor.motoristas, caminhoes: Gestor.caminhoes, senha: Gestor.senha }[resto];
+      return (sub || Gestor.inicio)();
+    }
     case "vistoria": {
       if (!S.v) S.v = await Banco.rascunho();
       if (!S.v) return ir("/inicio", true);
@@ -105,6 +112,7 @@ window.addEventListener("hashchange", rotear);
 // Só o gestor, com a senha master, adiciona ou remove nomes.
 const chaveNome = n => String(n).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 function motoristas() {
+  if (Nuvem.ativa) return Nuvem.motoristas().map(m => m.nome);
   const salvo = localStorage.getItem("vc.motoristas");
   if (salvo) return JSON.parse(salvo);
   // Primeira vez com esta versão: aproveita os nomes que já foram digitados neste celular.
@@ -116,7 +124,10 @@ function motoristas() {
   return lista;
 }
 function salvarMotoristas(lista) { localStorage.setItem("vc.motoristas", JSON.stringify(lista)); }
-const cadastrado = nome => motoristas().some(n => chaveNome(n) === chaveNome(nome));
+// Com servidor: só vale o nome a que ESTE celular foi vinculado pelo gestor (senha master).
+const cadastrado = nome => Nuvem.ativa
+  ? chaveNome(Nuvem.vinculo()?.nome || "") === chaveNome(nome)
+  : motoristas().some(n => chaveNome(n) === chaveNome(nome));
 
 /* ---------- Senha master (guardada só como "impressão digital" SHA-256, nunca a senha em si) ---------- */
 function sha256(texto) {
@@ -157,17 +168,63 @@ let gestorLiberado = false; // vale só enquanto estiver na tela de motoristas
 /* ---------- Entrar ---------- */
 function telaEntrar() {
   mostrarTela("tela-login");
-  const lista = motoristas(), atual = usuario();
+  desenharNomes();
+  // Com servidor: busca a lista atualizada (quem o gestor cadastrou no computador aparece aqui).
+  if (Nuvem.ativa) Nuvem.atualizar().then(desenharNomes).catch(e => {
+    console.warn(e);
+    if (!motoristas().length) $("#lista-nomes").innerHTML = `<li class="vazio">${esc(Nuvem.mensagem(e))}<br>Na primeira vez, o celular precisa de internet para buscar a lista de motoristas.</li>`;
+  });
+}
+function desenharNomes() {
+  if ($("#tela-login").hidden) return;
+  const lista = motoristas(), atual = Nuvem.ativa ? Nuvem.vinculo()?.nome || "" : usuario();
   $("#lista-nomes").innerHTML = lista.length
-    ? lista.map(n => `<li><button data-nome="${esc(n)}" class="${chaveNome(n) === chaveNome(atual) ? "atual" : ""}"><span class="inicial" aria-hidden="true">${esc(n.trim()[0].toUpperCase())}</span><span>${esc(n)}</span></button></li>`).join("")
+    ? lista.map(n => `<li><button data-nome="${esc(n)}" class="${chaveNome(n) === chaveNome(atual) ? "atual" : ""}"><span class="inicial" aria-hidden="true">${esc(n.trim()[0].toUpperCase())}</span><span>${esc(n)}</span>${Nuvem.ativa && chaveNome(n) === chaveNome(atual) ? `<small class="vinculado">este celular</small>` : ""}</button></li>`).join("")
+    : Nuvem.ativa ? `<li class="vazio">Buscando motoristas…</li>`
     : `<li class="vazio">Nenhum motorista cadastrado neste celular.<br>O gestor precisa cadastrar os nomes em "Gerenciar motoristas".</li>`;
 }
 $("#lista-nomes").addEventListener("click", e => {
   const b = e.target.closest("button[data-nome]"); if (!b) return;
+  if (Nuvem.ativa && !cadastrado(b.dataset.nome)) {
+    // Celular ainda não vinculado a este motorista: o gestor digita a senha master uma vez.
+    const m = Nuvem.motoristas().find(x => x.nome === b.dataset.nome);
+    return ir("/vincular/" + m.id);
+  }
   localStorage.setItem("vc.usuario", b.dataset.nome);
   ir("/inicio", true);
 });
-$("#btn-gerenciar").onclick = () => ir("/motoristas");
+$("#btn-gerenciar").onclick = () => ir(Nuvem.ativa ? "/gestor" : "/motoristas");
+if (Nuvem.ativa) $("#btn-gerenciar").textContent = "Área do gestor";
+
+/* ---------- Vincular este celular a um motorista (com servidor) ---------- */
+function telaVincular(id) {
+  const m = Nuvem.motoristas().find(x => x.id === id);
+  if (!m) return ir("/entrar", true);
+  mostrarTela("tela-painel");
+  $("#painel-titulo").textContent = m.nome;
+  $("#painel-sub").textContent = "Primeira vez neste celular";
+  $("#painel-acao").innerHTML = "";
+  $("#painel-voltar").onclick = () => ir("/entrar");
+  $("#painel-corpo").innerHTML = `<form class="cartao" id="form-vincular" autocomplete="off">
+      <div class="vincular-icone" aria-hidden="true">📱🔒</div>
+      <p class="aviso-master">Para <b>${esc(m.nome)}</b> entrar neste celular, o <b>gestor</b> digita a senha master <b>uma única vez</b>. Depois o celular lembra sozinho.</p>
+      <div class="campo"><label for="v-senha">Senha master (gestor)</label><input id="v-senha" type="password" inputmode="numeric" required autocomplete="off"></div>
+      <button class="btn-grande" type="submit">Vincular este celular</button>
+    </form>`;
+  $("#form-vincular").onsubmit = async e => {
+    e.preventDefault();
+    const b = $("#form-vincular button"); b.disabled = true; b.textContent = "Conferindo…";
+    try {
+      if (!await Nuvem.vincular(m.id, $("#v-senha").value)) { $("#v-senha").value = ""; $("#v-senha").focus(); return toast("Senha master errada."); }
+      localStorage.setItem("vc.usuario", m.nome);
+      if (navigator.vibrate) navigator.vibrate(60);
+      toast(`Pronto! Este celular agora é de ${m.nome}.`);
+      ir("/inicio", true);
+    } catch (err) { toast(Nuvem.mensagem(err)); }
+    finally { b.disabled = false; b.textContent = "Vincular este celular"; }
+  };
+  $("#v-senha").focus();
+}
 $("#btn-sair").onclick = () => ir("/entrar");
 
 /* ---------- Gerenciar motoristas (gestor) ---------- */
@@ -520,3 +577,4 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) salva
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
 if ("serviceWorker" in navigator && window.isSecureContext && !window.ReactNativeWebView) navigator.serviceWorker.register("sw.js").catch(() => {});
 rotear();
+if (Nuvem.ativa && usuario()) Nuvem.atualizar().then(() => { if (!cadastrado(usuario())) rotear(); }).catch(() => {});

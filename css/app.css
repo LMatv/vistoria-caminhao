@@ -209,3 +209,35 @@ textarea{width:100%;min-height:64px;border:1.5px solid var(--linha);border-radiu
 .lista-gestor{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .lista-gestor li{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--papel);border:1px solid var(--linha);border-radius:14px;padding:8px 8px 8px 14px;min-height:60px;font-weight:600}
 .lista-gestor .excluir{flex:none;min-height:44px;border-radius:10px;border:1.5px solid var(--defeito);background:#fff;color:var(--defeito);font-weight:600;padding:0 14px}
+
+/* Área do gestor e vínculo do celular (servidor) */
+.lista-nomes .vinculado{margin-left:auto;font-size:12px;font-weight:600;color:var(--verde);background:#E3F1E8;border-radius:999px;padding:3px 9px}
+.menu-gestor{display:grid;gap:10px}
+.menu-gestor button{width:100%;min-height:72px;display:flex;align-items:center;gap:14px;text-align:left;border:1px solid var(--linha);background:var(--papel);border-radius:16px;padding:10px 14px;font-weight:600;font-size:19px}
+.menu-gestor .ic{flex:none;width:46px;height:46px;border-radius:14px;background:#E3F1E8;display:grid;place-items:center;font-size:24px}
+.menu-gestor small,.lista-cadastro small{display:block;font-weight:400;font-size:14px;color:var(--suave)}
+.menu-gestor span:nth-child(2){flex:1}
+.menu-gestor .seta{color:var(--suave);font-size:26px}
+.rodape-gestor{text-align:center;color:var(--suave);font-size:15px;margin:8px 0 0}
+.link-sair{border:0;background:none;color:var(--defeito);text-decoration:underline;font-weight:600;min-height:44px;padding:0 6px}
+.lista-cadastro{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.lista-cadastro li{background:var(--papel);border:1px solid var(--linha);border-radius:14px}
+.lista-cadastro li.inativo{opacity:.62}
+.lista-cadastro summary{list-style:none;display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:64px;cursor:pointer;font-weight:600}
+.lista-cadastro summary::-webkit-details-marker{display:none}
+.lista-cadastro summary::after{content:"›";margin-left:auto;color:var(--suave);font-size:24px;transition:transform .15s}
+.lista-cadastro details[open] summary::after{transform:rotate(90deg)}
+.lista-cadastro .nome{flex:1;min-width:0}
+.lista-cadastro .inicial{flex:none;width:40px;height:40px;border-radius:50%;background:var(--verde);color:#fff;display:grid;place-items:center;font-family:var(--cond);font-size:20px}
+.lista-cadastro .mini-placa{flex:none;font-family:var(--cond);font-size:19px;font-weight:700;letter-spacing:.05em;border:2px solid #111;border-radius:5px;padding:0 6px;background:#fff}
+.lista-cadastro .editar{display:grid;gap:12px;padding:4px 14px 14px;border-top:1px dashed var(--linha)}
+.lista-cadastro .editar .campo:first-child{margin-top:10px}
+.acoes-linha{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.acoes-linha button{min-height:46px;border-radius:10px;font-weight:600;padding:0 14px;background:#fff}
+.acoes-linha .excluir{border:1.5px solid var(--defeito);color:var(--defeito)}
+.acoes-linha .secundario{border:1.5px solid var(--linha);color:var(--tinta)}
+.placa-in{text-transform:uppercase;font-family:var(--cond);font-size:22px!important;letter-spacing:.06em}
+.vincular-icone{font-size:44px;text-align:center}
+.inicio-corpo > .ajuda{color:var(--suave);font-size:14px;margin:4px}
+/* No computador, as telas do gestor ficam mais largas (a vistoria continua no tamanho de celular). */
+@media (min-width:760px){ .app:has(#tela-painel:not([hidden])){max-width:720px} }
