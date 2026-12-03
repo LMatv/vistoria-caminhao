@@ -1,0 +1,386 @@
+/* Vistoria Amazonas — app web (PWA). Lógica do checklist vem do protótipo vistoria-caminhao.html. */
+
+/* ---------- Regras (iguais ao protótipo) ---------- */
+const TZ = "America/Fortaleza";
+const fmtData = d => new Date(d).toLocaleDateString("pt-BR", { timeZone: TZ });
+const fmtHora = d => new Date(d).toLocaleTimeString("pt-BR", { timeZone: TZ, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const fmtHM = d => fmtHora(d).slice(0, 5);
+const fmtDuracao = ms => { const s = Math.max(0, Math.round(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+const TIPOS_PROBLEMA_ = typeof TIPOS_PROBLEMA !== "undefined" ? TIPOS_PROBLEMA : [];
+const vistaPorId = Object.fromEntries(VISTAS.map(v => [v.id, v]));
+const itemPorId = Object.fromEntries(ITENS.map(i => [i.id, i]));
+const vistaDoPonto = Object.fromEntries(VISTAS.flatMap(v => v.pontos.map(p => [p.id, v.id])));
+const ativo = (i, momento) => i.momento === "AMBOS" || i.momento === momento;
+const itensAtivos = momento => ITENS.filter(i => ativo(i, momento));
+
+const ROTULO_VALOR = { OK: "OK", ATENCAO: "Atenção", DEFEITO: "Defeito", NIVEL_OK: "Nível OK", NIVEL_BAIXO: "Nível baixo", COMPLETADO: "Completei", NA: "Não tem" };
+const classeValor = v => ({ OK: "ok", NIVEL_OK: "ok", COMPLETADO: "ok", ATENCAO: "atencao", NIVEL_BAIXO: "atencao", DEFEITO: "defeito", NA: "na" })[v] || "";
+
+function problema(r) { return !!r && ["ATENCAO", "DEFEITO", "NIVEL_BAIXO"].includes(r.v); }
+function faltando(i, resp) {
+  const r = resp[i.id]; const f = [];
+  if (!r || !r.v) return ["resposta"];
+  if (r.v === "NA") return f;
+  const precisaFoto = i.foto === "sempre" || (i.foto === "se_problema" && problema(r));
+  if (precisaFoto && !r.foto) f.push("foto");
+  if (problema(r) && i.tipo === "estado" && !r.tipoProb) f.push("tipo de problema");
+  if (problema(r) && !(r.obs || "").trim()) f.push("observação");
+  return f;
+}
+
+// Resumo final de uma vistoria (usado no resultado, histórico e relatório)
+function resumo(v) {
+  const ativos = itensAtivos(v.momento);
+  const criticos = ativos.filter(i => i.critico && v.resp[i.id]?.v === "DEFEITO");
+  const problemas = ativos.filter(i => problema(v.resp[i.id]));
+  return { ativos, criticos, problemas, bloqueado: criticos.length > 0 };
+}
+
+const PLACA_RE = /^([A-Z]{3}[0-9][A-Z0-9][0-9]{2}|[A-Z]{3}-?[0-9]{4})$/;
+const placaLimpa = p => String(p || "").toUpperCase().replace("-", "");
+const placaValida = p => PLACA_RE.test(String(p || "").trim().toUpperCase());
+const naFrota = p => FROTA.find(f => f.placa === placaLimpa(p));
+
+/* ---------- Estado da tela ---------- */
+const $ = s => document.querySelector(s);
+const S = { v: null, vista: ORDEM[0], ponto: null, sheetEmpilhado: false };
+const usuario = () => localStorage.getItem("vc.usuario") || "";
+
+let salvarTimer;
+function salvarDepois() { clearTimeout(salvarTimer); salvarTimer = setTimeout(salvarAgora, 300); }
+function salvarAgora() { clearTimeout(salvarTimer); if (S.v && S.v.status === "rascunho") return Banco.salvarVistoria(S.v); }
+
+/* ---------- Navegação (o botão "voltar" do celular funciona) ---------- */
+function ir(rota, trocar) { if (trocar) location.replace("#" + rota); else location.hash = rota; }
+function mostrarTela(id) {
+  document.querySelectorAll(".tela").forEach(t => t.hidden = t.id !== id);
+}
+async function rotear() {
+  const h = location.hash.slice(1) || "/inicio";
+  const [caminho, busca] = h.split("?");
+  const partes = caminho.split("/").filter(Boolean);
+  const params = new URLSearchParams(busca || "");
+
+  if (!usuario() && partes[0] !== "entrar") return ir("/entrar", true);
+  if (partes[0] !== "resultado") esconderResultado();
+  if (partes[0] !== "vistoria" || !params.get("p")) fecharSheetVisual();
+
+  switch (partes[0]) {
+    case "entrar": return telaEntrar();
+    case "vistoria": {
+      if (!S.v) S.v = await Banco.rascunho();
+      if (!S.v) return ir("/inicio", true);
+      await carregarFotosDaVistoria(S.v);
+      telaVistoria();
+      if (params.get("p")) abrirPonto(params.get("p"));
+      return;
+    }
+    case "resultado": { await telaInicio(); return mostrarResultado(partes[1]); }
+    case "relatorio": return telaRelatorio(partes[1]);
+    default: return telaInicio();
+  }
+}
+window.addEventListener("hashchange", rotear);
+
+/* ---------- Entrar ---------- */
+function telaEntrar() {
+  mostrarTela("tela-login");
+  const salvos = JSON.parse(localStorage.getItem("vc.nomes") || "[]");
+  const nomes = [...new Set([...salvos, ...MOTORISTAS])];
+  $("#lista-nomes").innerHTML = nomes.map(n => `<option value="${esc(n)}">`).join("");
+  $("#login-nome").value = usuario();
+}
+$("#form-login").addEventListener("submit", e => {
+  e.preventDefault();
+  const nome = $("#login-nome").value.trim().replace(/\s+/g, " ");
+  if (nome.length < 3) return toast("Digite seu nome (pelo menos 3 letras).");
+  localStorage.setItem("vc.usuario", nome);
+  const salvos = JSON.parse(localStorage.getItem("vc.nomes") || "[]").filter(n => n !== nome);
+  localStorage.setItem("vc.nomes", JSON.stringify([nome, ...salvos].slice(0, 20)));
+  ir("/inicio", true);
+});
+$("#btn-sair").onclick = () => ir("/entrar");
+
+/* ---------- Início + histórico ---------- */
+async function telaInicio() {
+  mostrarTela("tela-inicio");
+  $("#inicio-nome").textContent = usuario();
+  const [rasc, todas] = await Promise.all([Banco.rascunho(), Banco.vistorias()]);
+  if (rasc) {
+    const at = itensAtivos(rasc.momento), feitos = at.filter(i => !faltando(i, rasc.resp).length).length;
+    $("#cartao-rascunho").innerHTML = `<div class="rascunho">
+      <b>Vistoria de ${rasc.momento === "SAIDA" ? "saída" : "retorno"} em andamento</b>
+      <p>${esc(rasc.placa || "Sem placa")} · ${esc(rasc.motorista)} · começou ${fmtData(rasc.inicio)} às ${fmtHM(rasc.inicio)} · ${feitos} de ${at.length} itens</p>
+      <div class="acoes"><button class="continuar" id="btn-continuar">Continuar</button><button class="descartar" id="btn-descartar">Descartar</button></div>
+    </div>`;
+    $("#btn-continuar").onclick = () => { S.v = rasc; ir("/vistoria"); };
+    $("#btn-descartar").onclick = async () => {
+      if (!confirm("Descartar a vistoria em andamento? As respostas e fotos dela serão apagadas.")) return;
+      await Banco.apagarVistoria(rasc.id); S.v = null; telaInicio();
+    };
+  } else $("#cartao-rascunho").innerHTML = "";
+
+  const fin = todas.filter(v => v.status === "finalizada");
+  $("#historico").innerHTML = fin.length ? fin.map(v => {
+    const r = resumo(v);
+    const selo = r.bloqueado ? `<span class="selo bloqueado">Bloqueado</span>` : r.problemas.length ? `<span class="selo atencao">${r.problemas.length} atenção</span>` : `<span class="selo liberado">${v.momento === "SAIDA" ? "Liberado" : "OK"}</span>`;
+    return `<li><button data-rel="${v.id}"><span class="mini-placa">${esc(v.placa)}</span><span>${v.momento === "SAIDA" ? "Saída" : "Retorno"} · ${fmtData(v.fim)} ${fmtHM(v.fim)}<small>${esc(v.motorista)}</small></span>${selo}</button></li>`;
+  }).join("") : `<li class="vazio">Nenhuma vistoria finalizada ainda.</li>`;
+}
+document.addEventListener("click", async e => {
+  const nova = e.target.closest("[data-nova]");
+  if (nova) {
+    const rasc = await Banco.rascunho();
+    if (rasc && !confirm("Já existe uma vistoria em andamento. Descartar ela e começar outra?")) return;
+    if (rasc) await Banco.apagarVistoria(rasc.id);
+    const placa = localStorage.getItem("vc.placa") || FROTA[0]?.placa || "";
+    S.v = {
+      id: "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      status: "rascunho", momento: nova.dataset.nova, motorista: usuario(),
+      placa, modelo: localStorage.getItem("vc.modelo") || naFrota(placa)?.modelo || "",
+      inicio: Date.now(), resp: {},
+    };
+    S.vista = ORDEM[0];
+    await Banco.salvarVistoria(S.v);
+    ir("/vistoria");
+  }
+  const rel = e.target.closest("[data-rel]");
+  if (rel) ir("/relatorio/" + rel.dataset.rel);
+});
+
+/* ---------- Vistoria (protótipo) ---------- */
+async function carregarFotosDaVistoria(v) {
+  await Promise.all(Object.values(v.resp).filter(r => r.foto).map(r => Fotos.url(r.foto)));
+}
+const itensDoPonto = pid => ITENS.filter(i => i.ponto === pid && ativo(i, S.v.momento));
+const pontosDaVista = vid => vistaPorId[vid].pontos.filter(p => itensDoPonto(p.id).length);
+const completo = i => faltando(i, S.v.resp).length === 0;
+function statusPonto(pid) {
+  const its = itensDoPonto(pid);
+  if (its.some(i => S.v.resp[i.id]?.v === "DEFEITO")) return "defeito";
+  if (its.some(i => problema(S.v.resp[i.id]))) return "atencao";
+  if (its.every(completo)) return "ok";
+  return "pendente";
+}
+const rot = st => ({ ok: "verificado", pendente: "falta verificar", atencao: "com atenção", defeito: "com defeito" })[st];
+function identOk() { return S.v.motorista && placaValida(S.v.placa) && (S.v.modelo || "").trim().length >= 3; }
+
+function telaVistoria() {
+  mostrarTela("tela-vistoria");
+  const v = S.v;
+  $("#id-data").textContent = fmtData(v.inicio);
+  $("#id-hora").textContent = fmtHM(v.inicio);
+  $("#motorista-fixo").textContent = v.motorista;
+  $("#placa-in").value = v.placa;
+  $("#modelo-in").value = v.modelo;
+  $("#modelos").innerHTML = MODELOS.map(m => `<option value="${esc(m)}">`).join("");
+  $("#m-saida").setAttribute("aria-pressed", v.momento === "SAIDA");
+  $("#m-retorno").setAttribute("aria-pressed", v.momento === "RETORNO");
+  atualizarPlaca();
+  render();
+  atualizarRelogio();
+}
+
+function render() {
+  if (!S.v) return;
+  const ativos = itensAtivos(S.v.momento), feitos = ativos.filter(completo).length;
+  $("#prog-n").textContent = `${feitos} de ${ativos.length}`;
+  $("#prog-barra").style.width = (feitos / ativos.length * 100) + "%";
+  const idOk = identOk();
+  $("#finalizar").disabled = feitos !== ativos.length || !idOk;
+  $("#finalizar").textContent = !idOk ? "Preencha placa e modelo" : feitos === ativos.length ? "Finalizar vistoria" : `Faltam ${ativos.length - feitos} itens`;
+
+  $("#vistas").innerHTML = ORDEM.map(id => {
+    const ps = pontosDaVista(id), ok = ps.filter(p => statusPonto(p.id) !== "pendente").length;
+    return `<button class="vista-btn" role="tab" aria-selected="${id === S.vista}" data-v="${id}">${vistaPorId[id].nome.replace(/ \(.*\)/, "")}<span class="n ${ok === ps.length ? "feito" : ""}">${ok === ps.length ? "✓" : ok + "/" + ps.length}</span></button>`;
+  }).join("");
+
+  const v = vistaPorId[S.vista], ps = pontosDaVista(S.vista);
+  $("#vista-titulo").textContent = v.nome;
+  $("#diagrama").innerHTML = DESENHOS[S.vista]() + ps.map((p, k) => {
+    const st = statusPonto(p.id);
+    return `<button class="hot ${st}" style="left:${p.x}%;top:${p.y}%" data-p="${p.id}" aria-label="${k + 1}. ${p.nome}: ${rot(st)}">${st === "ok" ? "✓" : st === "defeito" ? "✕" : st === "atencao" ? "!" : k + 1}</button>`;
+  }).join("");
+  $("#lista-pontos").innerHTML = ps.map((p, k) => {
+    const st = statusPonto(p.id), its = itensDoPonto(p.id);
+    return `<li><button data-p="${p.id}"><span class="num ${st}">${k + 1}</span><span>${p.nome}<small>${its.filter(completo).length} de ${its.length} · ${rot(st)}</small></span><span class="seta">›</span></button></li>`;
+  }).join("");
+}
+
+function abrirPonto(pid) {
+  if (!vistaDoPonto[pid] || !itensDoPonto(pid).length) return;
+  S.ponto = pid; S.vista = vistaDoPonto[pid];
+  const p = vistaPorId[S.vista].pontos.find(x => x.id === pid);
+  $("#sheet-titulo").textContent = p.nome;
+  $("#sheet-sub").textContent = vistaPorId[S.vista].nome;
+  renderSheet();
+  $("#sheet-corpo").scrollTop = 0;
+  $("#veu").classList.add("aberto"); $("#sheet").classList.add("aberto");
+  render();
+}
+function fecharSheetVisual() {
+  if (!S.ponto) return;
+  $("#veu").classList.remove("aberto"); $("#sheet").classList.remove("aberto");
+  S.ponto = null; render();
+}
+function fecharSheet() {
+  if (S.sheetEmpilhado) { S.sheetEmpilhado = false; history.back(); }
+  else ir("/vistoria", true);
+}
+
+function renderSheet() {
+  const its = itensDoPonto(S.ponto);
+  $("#sheet-corpo").innerHTML = its.map(i => {
+    const r = S.v.resp[i.id] || {};
+    let ops = i.tipo === "nivel"
+      ? [["NIVEL_OK", "OK", "✓", "ok"], ["NIVEL_BAIXO", "Baixo", "!", "atencao"], ["COMPLETADO", "Completei", "⛽", "ok"]]
+      : [["OK", "OK", "✓", "ok"], ["ATENCAO", "Atenção", "!", "atencao"], ["DEFEITO", "Defeito", "✕", "defeito"]];
+    if (i.opcional_por_veiculo) ops = [...ops, ["NA", "Não tem", "–", "na"]];
+    const precisaFoto = i.foto === "sempre" || (i.foto === "se_problema" && problema(r));
+    const falta = r.v ? faltando(i, S.v.resp) : [];
+    const thumb = r.foto && Fotos.urlPronta(r.foto);
+    return `<div class="item" data-i="${i.id}">
+      <div class="item-nome">${i.critico ? '<span class="critico">Crítico</span>' : ""}<span>${i.nome}</span></div>
+      ${i.ajuda ? `<p class="ajuda">${i.ajuda}</p>` : ""}
+      <div class="opcoes ${ops.length === 4 ? "quatro" : ""}">${ops.map(([v, t, ic, c]) => `<button class="v-${c}" aria-pressed="${r.v === v}" data-set="${v}"><span>${ic}</span>${t}</button>`).join("")}</div>
+      ${(r.v !== "NA" && (precisaFoto || problema(r))) ? `<div class="detalhe">
+        ${problema(r) && i.tipo === "estado" ? `<label>Qual o problema?</label><div class="chips">${TIPOS_PROBLEMA_.map(t => `<button aria-pressed="${r.tipoProb === t}" data-tp="${t}">${t}</button>`).join("")}</div>` : ""}
+        ${precisaFoto ? `<div class="foto-linha"><label class="foto-btn">📷 ${r.foto ? "Tirar outra" : "Tirar foto"}<input type="file" accept="image/*" capture="environment" data-foto></label>${thumb ? `<img class="thumb" src="${thumb}" alt="Foto tirada">` : ""}</div>` : ""}
+        ${problema(r) ? `<div><label for="obs-${i.id}">O que você viu?</label><textarea id="obs-${i.id}" data-obs placeholder="Ex.: amassado de uns 10 cm na porta, perto da maçaneta">${esc(r.obs || "")}</textarea></div>` : ""}
+      </div>` : ""}
+      ${r.em ? `<p class="ajuda">Respondido às ${fmtHora(r.em)}</p>` : ""}${falta.length ? `<p class="falta">Falta: ${falta.join(", ")}</p>` : ""}
+    </div>`;
+  }).join("");
+}
+
+document.addEventListener("click", e => {
+  if (!S.v || $("#tela-vistoria").hidden) return;
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.v) { S.vista = t.dataset.v; render(); return; }
+  if (t.dataset.p) { S.sheetEmpilhado = true; ir("/vistoria?p=" + t.dataset.p); return; }
+  const item = t.closest(".item");
+  if (item && t.dataset.set) {
+    const r = S.v.resp[item.dataset.i] ||= {};
+    r.v = t.dataset.set; r.em = Date.now();
+    if (!problema(r)) delete r.tipoProb;
+    salvarDepois(); renderSheet(); return;
+  }
+  if (item && t.dataset.tp) { S.v.resp[item.dataset.i].tipoProb = t.dataset.tp; salvarDepois(); renderSheet(); return; }
+});
+document.addEventListener("input", e => {
+  if (!e.target.matches("[data-obs]")) return;
+  const id = e.target.closest(".item").dataset.i;
+  S.v.resp[id].obs = e.target.value; salvarDepois();
+  const f = faltando(itemPorId[id], S.v.resp), p = e.target.closest(".item").querySelector(".falta");
+  if (p) { if (f.length) p.textContent = "Falta: " + f.join(", "); else p.remove(); }
+});
+document.addEventListener("change", async e => {
+  if (!e.target.matches("[data-foto]") || !e.target.files[0]) return;
+  const itemId = e.target.closest(".item").dataset.i, item = itemPorId[itemId], v = S.v;
+  toast("Salvando foto…");
+  try {
+    const agora = Date.now();
+    const blob = await Fotos.preparar(e.target.files[0], `${fmtData(agora)} ${fmtHora(agora)} · ${placaLimpa(v.placa)} · ${item.nome}`);
+    const id = `${v.id}-${itemId}-${agora}`;
+    await Banco.salvarFoto({ id, vistoriaId: v.id, itemId, blob, em: agora });
+    const r = v.resp[itemId] ||= {};
+    if (r.foto) Banco.apagarFoto(r.foto);
+    r.foto = id;
+    Fotos.guardarUrl(id, blob);
+    await salvarAgora();
+    renderSheet();
+    toast(`Foto salva · ${fmtData(agora)} ${fmtHora(agora)} · ${placaLimpa(v.placa)}`);
+  } catch (err) {
+    console.error(err); toast("Não consegui salvar a foto. Tente de novo.");
+  }
+});
+$("#veu").onclick = fecharSheet; $("#sheet-fechar").onclick = fecharSheet;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && S.ponto) fecharSheet(); });
+function setMomento(m) {
+  S.v.momento = m;
+  $("#m-saida").setAttribute("aria-pressed", m === "SAIDA"); $("#m-retorno").setAttribute("aria-pressed", m === "RETORNO");
+  salvarDepois(); render();
+}
+$("#m-saida").onclick = () => setMomento("SAIDA"); $("#m-retorno").onclick = () => setMomento("RETORNO");
+$("#vistoria-voltar").onclick = async () => { await salvarAgora(); ir("/inicio"); };
+
+function atualizarPlaca() {
+  const v = $("#placa-in").value;
+  $("#placa-topo").textContent = placaLimpa(v) || "-------";
+  const ok = placaValida(v);
+  $("#placa-in").setAttribute("aria-invalid", String(!ok && v.length >= 7));
+  const m = $("#placa-msg"); m.className = ok || v.length < 7 ? "" : "erro";
+  m.textContent = ok ? (naFrota(v) ? "Placa cadastrada" : "Placa fora do cadastro: avise o gestor") : (v.length >= 7 ? "Formato inválido (AAA0A00)" : "Confira ou digite");
+}
+$("#placa-in").addEventListener("input", e => {
+  const v = e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ""); e.target.value = v;
+  S.v.placa = v;
+  const f = naFrota(v);
+  if (f && !S.v.modelo) { S.v.modelo = f.modelo; $("#modelo-in").value = f.modelo; }
+  atualizarPlaca(); salvarDepois(); render();
+});
+$("#modelo-in").addEventListener("input", e => { S.v.modelo = e.target.value; salvarDepois(); render(); });
+
+$("#finalizar").onclick = async () => {
+  const v = S.v;
+  v.placa = placaLimpa(v.placa); v.modelo = v.modelo.trim();
+  v.status = "finalizada"; v.fim = Date.now();
+  const r = resumo(v);
+  v.resultado = r.bloqueado ? "bloqueado" : "liberado";
+  await Banco.salvarVistoria(v);
+  localStorage.setItem("vc.placa", v.placa); localStorage.setItem("vc.modelo", v.modelo);
+  S.v = null;
+  ir("/resultado/" + v.id, true);
+};
+
+/* ---------- Resultado (tela verde/vermelha do protótipo) ---------- */
+function linhasIdent(v) {
+  return `<dt>Data</dt><dd>${fmtData(v.inicio)}</dd><dt>Início</dt><dd>${fmtHora(v.inicio)}</dd><dt>Fim</dt><dd>${fmtHora(v.fim)}</dd><dt>Motorista</dt><dd>${esc(v.motorista)}</dd><dt>Placa</dt><dd>${esc(v.placa)}</dd><dt>Modelo</dt><dd>${esc(v.modelo)}</dd><dt>Duração</dt><dd>${fmtDuracao(v.fim - v.inicio)}</dd>`;
+}
+async function mostrarResultado(id) {
+  const v = await Banco.vistoria(id);
+  if (!v) return ir("/inicio", true);
+  const r = resumo(v), el = $("#resultado");
+  const acoes = `<div class="acoes"><button class="cheio" data-acao="pdf">Enviar relatório ao gestor (PDF)</button><button data-acao="ver">Ver relatório</button><button data-acao="inicio">Voltar ao início</button></div>`;
+  if (r.bloqueado) {
+    el.className = "resultado bloq";
+    el.innerHTML = `<div class="icone">⛔</div><h2>${v.momento === "SAIDA" ? "Não saia com este caminhão" : "Caminhão precisa de conserto"}</h2><p>Problema grave em:</p><ul>${r.criticos.map(i => `<li>${i.nome}</li>`).join("")}</ul><p>Envie o relatório ao gestor. Ele libera o caminhão depois do conserto.</p><dl>${linhasIdent(v)}<dt>Itens com problema</dt><dd>${r.problemas.length}</dd></dl>${acoes}`;
+  } else {
+    el.className = "resultado ok";
+    el.innerHTML = `<div class="icone">✓</div><h2>${v.momento === "SAIDA" ? "Caminhão liberado. Boa viagem!" : "Retorno registrado. Bom descanso!"}</h2><p>${r.problemas.length ? `${r.problemas.length} item(ns) com atenção. Envie o relatório ao gestor.` : "Tudo certo com o caminhão."}</p><dl>${linhasIdent(v)}<dt>Itens verificados</dt><dd>${r.ativos.length}</dd></dl>${acoes}`;
+  }
+  el.querySelector("[data-acao=pdf]").onclick = () => Relatorio.compartilhar(v);
+  el.querySelector("[data-acao=ver]").onclick = () => ir("/relatorio/" + v.id, true);
+  el.querySelector("[data-acao=inicio]").onclick = () => ir("/inicio", true);
+  el.querySelector("button").focus();
+}
+function esconderResultado() { $("#resultado").className = "resultado"; }
+
+/* ---------- Relatório ---------- */
+async function telaRelatorio(id) {
+  const v = await Banco.vistoria(id);
+  if (!v || v.status !== "finalizada") return ir("/inicio", true);
+  mostrarTela("tela-relatorio");
+  $("#relatorio-titulo").textContent = `${v.placa} · ${v.momento === "SAIDA" ? "Saída" : "Retorno"} ${fmtData(v.fim)}`;
+  await carregarFotosDaVistoria(v);
+  $("#relatorio").innerHTML = Relatorio.html(v);
+  $("#btn-compartilhar").onclick = () => Relatorio.compartilhar(v);
+  $("#btn-excluir").onclick = async () => {
+    if (!confirm("Apagar esta vistoria do celular? Não dá para desfazer.")) return;
+    await Banco.apagarVistoria(v.id); toast("Vistoria apagada."); ir("/inicio", true);
+  };
+  window.scrollTo(0, 0);
+}
+$("#relatorio-voltar").onclick = () => ir("/inicio");
+
+/* ---------- Utilidades ---------- */
+let tt; function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), 2400); }
+function atualizarRelogio() { if (S.v && !$("#tela-vistoria").hidden) $("#tempo").textContent = fmtDuracao(Date.now() - S.v.inicio); }
+setInterval(atualizarRelogio, 1000);
+document.addEventListener("visibilitychange", () => { if (document.hidden) salvarAgora(); });
+
+if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("sw.js").catch(() => {});
+rotear();
