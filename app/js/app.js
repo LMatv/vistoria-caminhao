@@ -53,15 +53,27 @@ function salvarDepois() { clearTimeout(salvarTimer); salvarTimer = setTimeout(sa
 function salvarAgora() { clearTimeout(salvarTimer); if (S.v && S.v.status === "rascunho") return Banco.salvarVistoria(S.v); }
 
 /* ---------- Navegação (o botão "voltar" do celular funciona) ---------- */
-function ir(rota, trocar) { if (trocar) location.replace("#" + rota); else location.hash = rota; }
+// O código usa rotas como "/relatorio/ID" ou "/vistoria?p=PONTO"; no endereço elas viram nomes simples
+// (#relatorio-ID, #ponto-p-le-porta), que funcionam também dentro de um artefato do Claude.
+const pontoPorAncora = Object.fromEntries(Object.keys(vistaDoPonto).map(p => [p.toLowerCase().replace(/_/g, "-"), p]));
+function paraAncora(rota) {
+  const [caminho, busca] = rota.split("?");
+  const partes = caminho.split("/").filter(Boolean);
+  const p = new URLSearchParams(busca || "").get("p");
+  if (p) return "ponto-" + p.toLowerCase().replace(/_/g, "-");
+  return partes.join("-") || "inicio";
+}
+function ir(rota, trocar) { const a = paraAncora(rota); if (trocar) location.replace("#" + a); else location.hash = a; }
 function mostrarTela(id) {
   document.querySelectorAll(".tela").forEach(t => t.hidden = t.id !== id);
 }
 async function rotear() {
-  const h = location.hash.slice(1) || "/inicio";
-  const [caminho, busca] = h.split("?");
-  const partes = caminho.split("/").filter(Boolean);
-  const params = new URLSearchParams(busca || "");
+  const a = location.hash.slice(1) || "inicio";
+  const i = a.indexOf("-");
+  const nome = i < 0 ? a : a.slice(0, i), resto = i < 0 ? "" : a.slice(i + 1);
+  const params = new URLSearchParams();
+  let partes = [nome, resto].filter(Boolean);
+  if (nome === "ponto") { partes = ["vistoria"]; if (pontoPorAncora[resto]) params.set("p", pontoPorAncora[resto]); }
 
   if (!usuario() && partes[0] !== "entrar") return ir("/entrar", true);
   if (partes[0] !== "resultado") esconderResultado();
@@ -117,7 +129,7 @@ async function telaInicio() {
     </div>`;
     $("#btn-continuar").onclick = () => { S.v = rasc; ir("/vistoria"); };
     $("#btn-descartar").onclick = async () => {
-      if (!confirm("Descartar a vistoria em andamento? As respostas e fotos dela serão apagadas.")) return;
+      if (!await perguntar("Descartar a vistoria em andamento? As respostas e fotos dela serão apagadas.", "Descartar")) return;
       await Banco.apagarVistoria(rasc.id); S.v = null; telaInicio();
     };
   } else $("#cartao-rascunho").innerHTML = "";
@@ -133,7 +145,7 @@ document.addEventListener("click", async e => {
   const nova = e.target.closest("[data-nova]");
   if (nova) {
     const rasc = await Banco.rascunho();
-    if (rasc && !confirm("Já existe uma vistoria em andamento. Descartar ela e começar outra?")) return;
+    if (rasc && !await perguntar("Já existe uma vistoria em andamento. Descartar ela e começar outra?", "Descartar")) return;
     if (rasc) await Banco.apagarVistoria(rasc.id);
     const placa = localStorage.getItem("vc.placa") || FROTA[0]?.placa || "";
     S.v = {
@@ -368,7 +380,7 @@ async function telaRelatorio(id) {
   $("#relatorio").innerHTML = Relatorio.html(v);
   $("#btn-compartilhar").onclick = () => Relatorio.compartilhar(v);
   $("#btn-excluir").onclick = async () => {
-    if (!confirm("Apagar esta vistoria do celular? Não dá para desfazer.")) return;
+    if (!await perguntar("Apagar esta vistoria do celular? Não dá para desfazer.", "Apagar")) return;
     await Banco.apagarVistoria(v.id); toast("Vistoria apagada."); ir("/inicio", true);
   };
   window.scrollTo(0, 0);
@@ -376,6 +388,18 @@ async function telaRelatorio(id) {
 $("#relatorio-voltar").onclick = () => ir("/inicio");
 
 /* ---------- Utilidades ---------- */
+// Pergunta Sim/Cancelar desenhada na própria tela (confirm() do navegador não funciona em todo lugar).
+function perguntar(texto, sim = "Sim") {
+  return new Promise(ok => {
+    const caixa = $("#pergunta");
+    $("#pergunta-texto").textContent = texto; $("#pergunta-sim").textContent = sim;
+    caixa.hidden = false; $("#pergunta-nao").focus();
+    const fim = r => { caixa.hidden = true; $("#pergunta-sim").onclick = $("#pergunta-nao").onclick = caixa.onclick = null; ok(r); };
+    $("#pergunta-sim").onclick = () => fim(true);
+    $("#pergunta-nao").onclick = () => fim(false);
+    caixa.onclick = e => { if (e.target === caixa) fim(false); };
+  });
+}
 let tt; function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), 2400); }
 function atualizarRelogio() { if (S.v && !$("#tela-vistoria").hidden) $("#tempo").textContent = fmtDuracao(Date.now() - S.v.inicio); }
 setInterval(atualizarRelogio, 1000);

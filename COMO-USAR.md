@@ -52,7 +52,7 @@ Para compartilhar direto e instalar, use o endereço oficial acima.
   - `sw.js` + `manifest.webmanifest`: funciona sem internet e pode ser instalado (só em https).
 - `servidor.js`: servidor local simples.
 - Para cadastrar mais caminhões, edite `FROTA` em `app/js/dados.js`.
-- Ao mudar arquivos do app, aumente o número em `CACHE = "vistoria-v1"` dentro de `app/sw.js` para os celulares pegarem a versão nova.
+- Ao mudar arquivos do app, aumente o número em `CACHE = "vistoria-v2"` dentro de `app/sw.js` para os celulares pegarem a versão nova.
 
 ## Publicar uma versão nova
 
