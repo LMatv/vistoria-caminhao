@@ -78,7 +78,7 @@ const Relatorio = (() => {
     const ident = [["Motorista", v.motorista], ["Placa", v.placa], ["Modelo", v.modelo], ["Data", fmtData(v.inicio)], ["Início", fmtHora(v.inicio)], ["Fim", fmtHora(v.fim)], ["Duração", fmtDuracao(v.fim - v.inicio)], ["Itens", `${r.ativos.length} verificados · ${r.problemas.length} com problema`]];
     ident.forEach(([k, val], n) => {
       const col = n % 2, x = M + col * (L / 2);
-      if (col === 0 && n) y += 6;
+      if (col === 0 && n) y += 10;
       fonte(8); cor(COR.suave); doc.text(k.toUpperCase(), x, y);
       fonte(11, "bold"); cor(COR.tinta); doc.text(doc.splitTextToSize(String(val), L / 2 - 4)[0], x, y + 4.5);
     });
