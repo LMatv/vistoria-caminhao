@@ -170,7 +170,8 @@ const Relatorio = (() => {
       const blob = await pdf(v);
       const arquivo = new File([blob], nomeArquivo(v), { type: "application/pdf" });
       const r = resumo(v);
-      const texto = `${titulo(v)} · ${v.placa} · ${v.motorista} · ${fmtData(v.fim)} ${fmtHM(v.fim)} · ${textoResultado(v, r)}`;
+      if (window.ReactNativeWebView) { await mandarParaCelular(arquivo); return; }
+      const texto =`${titulo(v)} · ${v.placa} · ${v.motorista} · ${fmtData(v.fim)} ${fmtHM(v.fim)} · ${textoResultado(v, r)}`;
       if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
         try { await navigator.share({ files: [arquivo], title: titulo(v), text: texto }); return; }
         catch (e) { if (e.name === "AbortError") return; }
@@ -179,6 +180,11 @@ const Relatorio = (() => {
     } catch (e) {
       console.error(e); toast("Não consegui gerar o PDF. Tente de novo.");
     } finally { ocupado = false; }
+  }
+  // Dentro do app Expo (celular): manda o PDF para o lado nativo, que abre o "Compartilhar" (WhatsApp etc.).
+  async function mandarParaCelular(arquivo) {
+    const dataUrl = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(arquivo); });
+    window.ReactNativeWebView.postMessage(JSON.stringify({ tipo: "pdf", nome: arquivo.name, base64: dataUrl.split(",")[1] }));
   }
   // Dentro de um artefato do Claude o download passa pelo próprio Claude.
   let downloadsClaude = null;
