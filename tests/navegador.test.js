@@ -41,6 +41,23 @@ async function novoCelular({ nuvem } = {}) {
 }
 const toast = page => page.locator("#toast.on");
 
+// Mapa simulado (OpenStreetMap): acha endereços conhecidos e devolve a ordem invertida, 1 km / 5 min por trecho.
+async function mapaFalso(ctx) {
+  const cors = { "Access-Control-Allow-Origin": "*" };
+  await ctx.route("https://nominatim.openstreetmap.org/**", r => {
+    const q = new URL(r.request().url()).searchParams.get("q");
+    const achou = !/Inventada/.test(q);
+    r.fulfill({ headers: cors, contentType: "application/json", body: JSON.stringify(achou ? [{ lat: "-3.73", lon: "-38.50", display_name: q, address: { house_number: "1" } }] : []) });
+  });
+  await ctx.route("https://router.project-osrm.org/**", r => {
+    const u = new URL(r.request().url()), n = u.pathname.split("/").pop().split(";").length;
+    const corpo = u.pathname.startsWith("/trip")
+      ? { code: "Ok", waypoints: Array.from({ length: n }, (_, k) => ({ waypoint_index: k === 0 ? 0 : n - k })), trips: [{ distance: n * 1000, duration: n * 300, legs: Array.from({ length: n }, () => ({ distance: 1000, duration: 300 })) }] }
+      : { code: "Ok", routes: [{ distance: (n - 1) * 1500, duration: (n - 1) * 400 }] };
+    r.fulfill({ headers: cors, contentType: "application/json", body: JSON.stringify(corpo) });
+  });
+}
+
 // Preenche a vistoria inteira pela tela: cada ponto, cada item "OK" e foto quando pede.
 async function fazerVistoria(page, placa = "PNX2A61") {
   await page.locator("[data-nova=SAIDA]").click();
@@ -129,9 +146,32 @@ test("aba Rotas: só o gerente entra (senha master) e monta a rota do motorista"
   for (let i = 3; i > 0; i--) await page.locator(`[data-sobe="${i}"]`).click();
   assert.match(await page.locator(".paradas > li").first().textContent(), /Beira Mar/);
   await page.locator("#painel-acao", { hasText: "Salvo" }).waitFor();
+
+  // Calcular melhor rota (mapa simulado): um endereço não existe → aviso; corrigido → ordem nova, km e horários
+  await mapaFalso(ctx);
+  await page.locator(".paradas details").nth(2).click();
+  await page.locator(".paradas details").nth(2).locator("[data-campo=endereco]").fill("Rua Inventada, 1");
+  await page.click("#e-otimizar");
+  await page.locator(".aviso-parada").waitFor();
+  await page.locator(".paradas details").nth(2).locator("[data-campo=endereco]").fill("Av. Santos Dumont, 3000");
+  await page.click("#e-otimizar");
+  await page.locator("#e-resultado").waitFor();
+  assert.match(await page.locator("#e-resultado").innerText(), /5,0 km[\s\S]*Economizou 2,5 km/);
+  const ordem = await page.locator(".paradas .nome").allInnerTexts();
+  assert.match(ordem[0], /Bruno Reis[\s\S]*chega ~08:06/);
+  assert.match(ordem[3], /Beira Mar/);
+  // Mudar o horário de saída refaz os horários sem calcular de novo
+  await page.fill("#e-saida", "09:00"); await page.locator("#e-saida").dispatchEvent("change");
+  assert.match(await page.locator(".paradas .nome").first().innerText(), /chega ~09:06/);
+  // Mudar a ordem na mão desfaz o cálculo
+  await page.locator('[data-desce="0"]').click();
+  assert.equal(await page.locator("#e-resultado").count(), 0);
+  await page.click("#e-otimizar");
+  await page.locator("#e-resultado").waitFor();
+
   await page.click("#painel-voltar");
   await page.locator(".lista-rotas button", { hasText: "Claudeci" }).waitFor();
-  assert.match(await page.locator(".lista-rotas button").textContent(), /PNX2A61[\s\S]*4 entregas/);
+  assert.match(await page.locator(".lista-rotas button").textContent(), /PNX2A61[\s\S]*4 entregas[\s\S]*5,0 km/);
   // Recarregou: pede a senha de novo, e a rota continua salva
   await page.reload();
   await page.locator("#form-rotas").waitFor();

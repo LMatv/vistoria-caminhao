@@ -79,8 +79,16 @@ Na tela de entrada tem o botão **Rotas** (com cadeado). Só entra quem souber a
    - **Colar vários endereços**: cole uma lista, um por linha. Pode ser só o endereço, ou `Cliente; Endereço; Telefone; Pedido`.
    - Toque numa entrega para corrigir, **ver no mapa** ou remover. Use ▲ ▼ para mudar a ordem.
 4. Tudo é **salvo na hora**, sozinho.
+5. **⚡ Calcular melhor rota** (precisa de internet): acha cada endereço no mapa e coloca as entregas na **ordem mais rápida**, saindo da loja e voltando para ela. Mostra:
+   - a **distância** total, o **tempo total** (dirigindo + parado nos clientes) e a hora de **volta à loja**;
+   - o horário previsto de **chegada em cada cliente** (muda sozinho se você trocar o horário de saída ou o tempo num cliente);
+   - quanto a rota **economizou** em relação à ordem que estava.
+   - Endereço que o mapa não achou aparece com **⚠**: corrija (rua, número e bairro) e calcule de novo. "Ponto aproximado" quer dizer que o mapa achou a rua, mas não o número.
+   - Se mudar a ordem na mão ou incluir/tirar entregas, calcule de novo.
 
-Por enquanto as rotas ficam salvas **no aparelho do gerente**. Quando o servidor (Supabase) for ligado, elas sobem e chegam ao celular de cada motorista. Com o Google Maps ligado, o botão **Calcular melhor rota** coloca as entregas na ordem mais rápida, com trânsito.
+O cálculo hoje usa o **OpenStreetMap** (grátis, sem cartão), **sem trânsito em tempo real**, com 30% de margem para caminhão. Quando o Google for configurado no servidor, o mesmo botão passa a considerar o trânsito.
+
+Por enquanto as rotas ficam salvas **no aparelho do gerente**. Quando o servidor (Supabase) for ligado, elas sobem e chegam ao celular de cada motorista.
 
 ## Servidor: motoristas para todos os celulares (rotas e GPS — fase 1)
 

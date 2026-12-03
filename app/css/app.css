@@ -291,3 +291,15 @@ textarea{width:100%;min-height:64px;border:1.5px solid var(--linha);border-radiu
 .colar summary small{color:var(--suave);font-size:14px}
 .colar textarea{width:100%;border:1.5px solid var(--linha);border-radius:10px;padding:10px;font:inherit;font-size:16px;resize:vertical}
 .otimizar .ajuda{margin:0}
+.resultado-rota{border:2px solid var(--ok);background:#F2FAF5}
+.resultado-rota .titulo-ok{font-family:var(--cond);font-size:22px;color:var(--ok)}
+.metricas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.metricas div{background:#fff;border:1px solid var(--linha);border-radius:12px;padding:8px 4px}
+.metricas b{display:block;font-family:var(--cond);font-size:24px;line-height:1.1}
+.metricas small{color:var(--suave);font-size:13px}
+.economia{margin:0;font-size:15px}
+.economia.neutra{color:var(--suave)}
+.resultado-rota .ajuda{margin:0}
+.paradas .nome small.eta{color:var(--ok);font-weight:600}
+.paradas .nome small.aviso-parada{color:var(--defeito);font-weight:600;white-space:normal}
+.paradas .aproximado{color:#8a5a00}

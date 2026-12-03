@@ -7,7 +7,7 @@
     "icones": "node scripts/gerar-icones.js",
     "vendor": "node scripts/copiar-vendor.js",
     "publicar": "git subtree split --prefix app -b gh-pages && git push origin gh-pages",
-    "test": "node --test tests/navegador.test.js && bash tests/banco/rodar.sh",
+    "test": "node --test tests/tempos.test.js tests/navegador.test.js && bash tests/banco/rodar.sh",
     "teste:banco": "bash tests/banco/rodar.sh"
   },
   "author": "",

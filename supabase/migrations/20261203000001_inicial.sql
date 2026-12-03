@@ -309,7 +309,7 @@ end $$;
 /* ====================== Dados iniciais ====================== */
 insert into public.configuracoes (chave, valor) values
   ('loja', jsonb_build_object('nome', 'Amazonas Decorações', 'endereco', 'Av. Heráclito Graça, 111 - Fortaleza/CE',
-                              'lat', -3.7303, 'lng', -38.5199, 'conferir', true)),
+                              'lat', -3.7336112, 'lng', -38.5236313)),  -- conferido no OpenStreetMap
   ('raio_chegada_m', '150'),
   ('intervalo_gps_s', '20'),
   ('distancia_gps_m', '50'),
