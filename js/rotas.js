@@ -1,7 +1,9 @@
 /* Aba "Rotas" — só o gerente. Aqui ele monta a rota de cada motorista: dia, motorista, caminhão e as entregas.
    Acesso: senha master (sem servidor) ou login de gestor (com servidor).
    Por enquanto as rotas ficam salvas NESTE aparelho (IndexedDB, Banco.salvarRota). Quando o servidor for ligado,
-   elas sobem e chegam ao celular do motorista; com o Google Maps ligado, o botão "Calcular melhor rota" acorda. */
+   elas sobem e chegam ao celular do motorista.
+   "Calcular melhor rota": por enquanto pelo OpenStreetMap (js/otimizar.js, grátis, sem trânsito);
+   quando o Google for ligado no servidor, passa a considerar o trânsito.                                      */
 const Rotas = (() => {
   const MAX_PARADAS = 25;          // limite do Google (computeRoutes) por rota
   let liberado = false;            // senha master conferida (vale enquanto estiver nas telas de rotas)
@@ -17,7 +19,46 @@ const Rotas = (() => {
     return rel ? `${rel} · ${txt}` : txt[0].toUpperCase() + txt.slice(1);
   };
   const novoId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const linkMapa = e => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(e + ", Fortaleza - CE");
+  const linkMapa = p => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(p.lat != null ? `${p.lat},${p.lng}` : p.endereco + ", Fortaleza - CE");
+
+  /* ---------- Horários e resultado do cálculo ---------- */
+  // Qualquer mudança nas entregas (incluir, tirar, trocar ordem ou endereço) invalida o cálculo.
+  function invalidar() {
+    if (!R.otim) return;
+    delete R.otim; R.status = "planejada";
+    R.paradas.forEach(p => { delete p.eta; delete p.pernaM; delete p.pernaS; });
+  }
+  // Mudou o horário de saída ou o tempo num cliente: refaz só os horários (sem internet).
+  function refazerHorarios() {
+    if (!R.otim) return;
+    const r = Tempos.chegadas(Tempos.inicioDaRota(R.data, R.saida), [...R.paradas.map(p => p.pernaS || 0), R.otim.retornoS], R.paradas.map(p => p.tempoMin || 10));
+    r.paradas.forEach((x, i) => { R.paradas[i].eta = x.chega; });
+    R.otim.voltaMs = r.volta;
+    R.otim.servicoS = R.paradas.reduce((t, p) => t + (p.tempoMin || 10) * 60, 0);
+  }
+  const resumoParada = p => `${esc(p.cliente || "Cliente sem nome")}<small>${esc(p.endereco)}${p.descricao ? " · " + esc(p.descricao) : ""}</small>${
+    p.naoAchado ? `<small class="aviso-parada">⚠ Endereço não encontrado: confira rua, número e bairro</small>`
+    : p.eta ? `<small class="eta">chega ~${Tempos.hhmm(p.eta)} · ${Tempos.km(p.pernaM || 0)}${p.exato === false ? ` · <span class="aproximado">ponto aproximado</span>` : ""}</small>` : ""}`;
+  function cartaoResultado() {
+    const o = R.otim;
+    if (!o) return "";
+    const total = o.dirigirS + o.servicoS;
+    return `<section class="cartao resultado-rota" id="e-resultado">
+      <b class="titulo-ok">✓ Melhor rota calculada</b>
+      <div class="metricas">
+        <div><b>${Tempos.km(o.distM)}</b><small>distância</small></div>
+        <div><b>${Tempos.duracao(total)}</b><small>tempo total</small></div>
+        <div><b>${o.voltaMs ? Tempos.hhmm(o.voltaMs) : "—"}</b><small>volta à loja</small></div>
+      </div>
+      ${o.economiaM >= 100 ? `<p class="economia">🎉 Economizou <b>${Tempos.km(o.economiaM)}</b> e <b>${Tempos.duracao(o.economiaS)}</b> em relação à ordem anterior.</p>` : `<p class="economia neutra">A ordem que estava já era a melhor.</p>`}
+      <p class="ajuda">Dirigindo ~${Tempos.duracao(o.dirigirS)} + ${Tempos.duracao(o.servicoS)} nos clientes. Estimativa <b>sem trânsito</b> (OpenStreetMap), com ${Math.round((Otimizar.FATOR_CAMINHAO - 1) * 100)}% de margem para caminhão. Quando o Google for ligado, o cálculo passa a considerar o trânsito.</p>
+    </section>`;
+  }
+  function atualizarResultado() {
+    const c = $("#e-resultado"), novo = cartaoResultado();
+    if (c) c.outerHTML = novo || "<span id='e-resultado'></span>";
+    document.querySelectorAll(".paradas details").forEach(d => { d.querySelector("summary .nome").innerHTML = resumoParada(R.paradas[+d.dataset.i]); });
+  }
   const STATUS = { planejada: "Planejada", otimizada: "Otimizada", enviada: "Enviada", em_andamento: "Em andamento", concluida: "Concluída" };
 
   function painel(titulo, sub, voltar) {
@@ -69,6 +110,7 @@ const Rotas = (() => {
     const corpo = painel("Rotas", "Gerente", usuario() ? "/inicio" : "/entrar");
     const rotas = (await Banco.rotasDoDia(dia)).sort((a, b) => (a.motorista || "").localeCompare(b.motorista || "", "pt-BR"));
     const total = rotas.reduce((s, r) => s + r.paradas.length, 0);
+    const resumoRota = r => r.otim ? ` · ${Tempos.km(r.otim.distM)} · ${Tempos.duracao(r.otim.dirigirS + r.otim.servicoS)}${r.otim.voltaMs ? " · volta ~" + Tempos.hhmm(r.otim.voltaMs) : ""}` : "";
     const repetidos = rotas.map(r => r.motorista).filter((m, i, l) => m && l.indexOf(m) !== i);
     corpo.innerHTML = `
       <div class="dia-nav">
@@ -82,7 +124,7 @@ const Rotas = (() => {
       ${repetidos.length ? `<p class="falta">Atenção: ${esc([...new Set(repetidos)].join(", "))} tem mais de uma rota neste dia.</p>` : ""}
       <ul class="lista-rotas">${rotas.length ? rotas.map(r => `<li><button data-rota="${r.id}">
           <span class="rota-topo"><b>${esc(r.motorista || "Sem motorista")}</b><span class="selo ${r.status === "planejada" ? "planejada" : "liberado"}">${STATUS[r.status] || r.status}</span></span>
-          <span class="rota-info">${r.caminhao ? `<span class="mini-placa">${esc(r.caminhao)}</span>` : ""}<span>${r.paradas.length} entrega${r.paradas.length === 1 ? "" : "s"}${r.saida ? " · sai " + esc(r.saida) : ""}</span></span>
+          <span class="rota-info">${r.caminhao ? `<span class="mini-placa">${esc(r.caminhao)}</span>` : ""}<span>${r.paradas.length} entrega${r.paradas.length === 1 ? "" : "s"}${r.saida ? " · sai " + esc(r.saida) : ""}${resumoRota(r)}</span></span>
           ${r.paradas.length ? `<small>${r.paradas.slice(0, 3).map(p => esc(p.cliente || p.endereco)).join(" → ")}${r.paradas.length > 3 ? " → …" : ""}</small>` : ""}
         </button></li>`).join("") : `<li class="vazio">Nenhuma rota para este dia.<br>Toque em <b>Nova rota</b> para montar a primeira.</li>`}</ul>`;
     corpo.querySelectorAll("[data-dia]").forEach(b => b.onclick = () => ir("/rotas/" + b.dataset.dia, true));
@@ -143,10 +185,11 @@ const Rotas = (() => {
       </section>
 
       <h2 class="titulo-secao">Entregas (${n})</h2>
-      ${n > MAX_PARADAS ? `<p class="falta">Esta rota tem ${n} entregas. O cálculo da melhor rota aceita até ${MAX_PARADAS}: divida em duas rotas ou use a otimização avançada (V2).</p>` : ""}
-      <ol class="paradas">${n ? R.paradas.map((p, i) => `<li><details data-i="${i}">
+      ${n > MAX_PARADAS ? `<p class="falta">Esta rota tem ${n} entregas. Com o Google, o cálculo aceita até ${MAX_PARADAS}: divida em duas rotas ou use a otimização avançada (V2).</p>` : ""}
+      ${cartaoResultado()}
+      <ol class="paradas">${n ? R.paradas.map((p, i) => `<li><details data-i="${i}" ${p.naoAchado ? "open" : ""}>
           <summary><span class="num-parada">${i + 1}</span>
-            <span class="nome">${esc(p.cliente || "Cliente sem nome")}<small>${esc(p.endereco)}${p.descricao ? " · " + esc(p.descricao) : ""}</small></span>
+            <span class="nome">${resumoParada(p)}</span>
             <span class="mover"><button type="button" data-sobe="${i}" aria-label="Subir" ${i === 0 ? "disabled" : ""}>▲</button><button type="button" data-desce="${i}" aria-label="Descer" ${i === n - 1 ? "disabled" : ""}>▼</button></span>
           </summary>
           <div class="editar">
@@ -157,7 +200,7 @@ const Rotas = (() => {
               <div class="campo"><label>Tempo no cliente (min)</label><input data-campo="tempoMin" type="number" inputmode="numeric" min="1" max="240" value="${p.tempoMin || 10}"></div>
             </div>
             <div class="campo"><label>Pedido / o que entregar</label><input data-campo="descricao" value="${esc(p.descricao || "")}"></div>
-            <div class="acoes-linha"><a class="secundario" href="${linkMapa(p.endereco)}" target="_blank" rel="noopener">📍 Ver no mapa</a><button type="button" class="excluir" data-remove="${i}">Remover</button></div>
+            <div class="acoes-linha"><a class="secundario" href="${linkMapa(p)}" target="_blank" rel="noopener">📍 Ver no mapa</a><button type="button" class="excluir" data-remove="${i}">Remover</button></div>
           </div></details></li>`).join("") : `<li class="vazio">Nenhuma entrega ainda. Adicione abaixo.</li>`}</ol>
 
       <form class="cartao" id="form-parada" autocomplete="off">
@@ -179,8 +222,8 @@ const Rotas = (() => {
       </details>
 
       <section class="cartao otimizar">
-        <button class="btn-grande" id="e-otimizar" disabled>⚡ Calcular melhor rota</button>
-        <p class="ajuda">Com o Google Maps ligado, este botão coloca as entregas na <b>ordem mais rápida com trânsito</b> e mostra o km, o tempo total e o horário de chegada em cada cliente. Até lá, ordene com ▲ ▼.</p>
+        <button class="btn-grande" id="e-otimizar" ${n < 2 ? "disabled" : ""}>⚡ ${R.otim ? "Calcular de novo" : "Calcular melhor rota"}</button>
+        <p class="ajuda">${n < 2 ? "Coloque pelo menos 2 entregas." : "Acha cada endereço no mapa e coloca as entregas na <b>ordem mais rápida</b>, saindo da loja e voltando para ela. Mostra o km, o tempo total e o horário de chegada em cada cliente."}</p>
       </section>
 
       <button class="btn-excluir" id="e-excluir" type="button">Excluir esta rota</button>`;
@@ -189,8 +232,8 @@ const Rotas = (() => {
 
   function ligarEditor() {
     const corpo = $("#painel-corpo");
-    $("#e-data").onchange = e => { if (e.target.value) { R.data = e.target.value; salvar(); $("#painel-sub").textContent = dataBonita(R.data); } };
-    $("#e-saida").onchange = e => { R.saida = e.target.value; salvar(); };
+    $("#e-data").onchange = e => { if (e.target.value) { R.data = e.target.value; refazerHorarios(); atualizarResultado(); salvar(); $("#painel-sub").textContent = dataBonita(R.data); } };
+    $("#e-saida").onchange = e => { R.saida = e.target.value || "08:00"; refazerHorarios(); atualizarResultado(); salvar(); };
     $("#e-motorista").onchange = e => { R.motorista = e.target.value; salvar(); $("#painel-titulo").textContent = R.motorista ? "Rota de " + R.motorista.split(" ")[0] : "Nova rota"; };
     const placa = $("#e-caminhao");
     placa.oninput = () => {
@@ -204,20 +247,20 @@ const Rotas = (() => {
     // Editar uma entrega (salva enquanto digita)
     corpo.querySelectorAll(".paradas [data-campo]").forEach(inp => inp.oninput = () => {
       const i = +inp.closest("details").dataset.i, c = inp.dataset.campo;
-      R.paradas[i][c] = c === "tempoMin" ? Math.max(1, +inp.value || 10) : inp.value;
-      if (c === "cliente" || c === "endereco" || c === "descricao") {
-        const p = R.paradas[i], s = inp.closest("details").querySelector("summary .nome");
-        s.innerHTML = `${esc(p.cliente || "Cliente sem nome")}<small>${esc(p.endereco)}${p.descricao ? " · " + esc(p.descricao) : ""}</small>`;
-      }
+      const p = R.paradas[i];
+      p[c] = c === "tempoMin" ? Math.max(1, +inp.value || 10) : inp.value;
+      if (c === "endereco") { ["lat", "lng", "exato", "achado", "naoAchado"].forEach(k => delete p[k]); invalidar(); }
+      if (c === "tempoMin") refazerHorarios();
+      atualizarResultado();
       salvar();
     });
-    const mover = (i, d) => { const p = R.paradas; [p[i], p[i + d]] = [p[i + d], p[i]]; salvar(); desenharEditor(); };
+    const mover = (i, d) => { const p = R.paradas; [p[i], p[i + d]] = [p[i + d], p[i]]; invalidar(); salvar(); desenharEditor(); };
     corpo.querySelectorAll("[data-sobe]").forEach(b => b.onclick = e => { e.preventDefault(); mover(+b.dataset.sobe, -1); });
     corpo.querySelectorAll("[data-desce]").forEach(b => b.onclick = e => { e.preventDefault(); mover(+b.dataset.desce, 1); });
     corpo.querySelectorAll("[data-remove]").forEach(b => b.onclick = async () => {
       const p = R.paradas[+b.dataset.remove];
       if (!await perguntar(`Remover a entrega de ${p.cliente || p.endereco}?`, "Remover")) return;
-      R.paradas.splice(+b.dataset.remove, 1); salvar(); desenharEditor();
+      R.paradas.splice(+b.dataset.remove, 1); invalidar(); salvar(); desenharEditor();
     });
 
     $("#form-parada").onsubmit = e => {
@@ -226,7 +269,7 @@ const Rotas = (() => {
       if (endereco.length < 5) return toast("Digite o endereço completo.");
       R.paradas.push({ id: novoId("p"), cliente: $("#p-cliente").value.trim(), endereco, telefone: $("#p-telefone").value.trim(),
         descricao: $("#p-descricao").value.trim(), tempoMin: Math.max(1, +$("#p-tempo").value || 10) });
-      salvar(); desenharEditor();
+      invalidar(); salvar(); desenharEditor();
       toast(`Entrega ${R.paradas.length} adicionada.`);
       $("#p-cliente").focus();
     };
@@ -238,13 +281,44 @@ const Rotas = (() => {
         const [cliente, endereco, telefone, descricao] = partes.length > 1 ? partes : ["", partes[0]];
         R.paradas.push({ id: novoId("p"), cliente: cliente || "", endereco: endereco || cliente, telefone: telefone || "", descricao: descricao || "", tempoMin: 10 });
       });
-      salvar(); desenharEditor();
+      invalidar(); salvar(); desenharEditor();
       toast(`${linhas.length} entrega(s) adicionada(s).`);
     };
+    $("#e-otimizar").onclick = otimizar;
     $("#e-excluir").onclick = async () => {
       if (!await perguntar("Excluir esta rota? Não dá para desfazer.", "Excluir")) return;
       const dia = R.data; await Banco.apagarRota(R.id); R = null; toast("Rota excluída."); ir("/rotas/" + dia, true);
     };
+  }
+
+  async function otimizar() {
+    const b = $("#e-otimizar"), rota = R;
+    if (rota.paradas.length < 2) return toast("Coloque pelo menos 2 entregas.");
+    if (!navigator.onLine) return toast("Sem internet. Para calcular a rota é preciso internet.");
+    b.disabled = true;
+    try {
+      const res = await Otimizar.calcular(Otimizar.loja(), rota.paradas, t => { b.textContent = t; });
+      if (R !== rota) return; // saiu da tela no meio do cálculo
+      if (res.naoAchados) {
+        rota.paradas.forEach((p, i) => { p.naoAchado = res.naoAchados.includes(i); });
+        salvar(); desenharEditor();
+        return toast(`Não encontrei ${res.naoAchados.length} endereço(s). Corrija os marcados com ⚠ e calcule de novo.`);
+      }
+      const novas = res.ordem.map(i => rota.paradas[i]);
+      novas.forEach((p, k) => { delete p.naoAchado; p.pernaM = res.pernas[k].distM; p.pernaS = res.pernas[k].durS; });
+      const volta = res.pernas[novas.length];
+      rota.paradas = novas;
+      rota.otim = { em: Date.now(), fonte: "OpenStreetMap", distM: res.distM, dirigirS: res.dirigirS, retornoM: volta.distM, retornoS: volta.durS, economiaM: res.economiaM, economiaS: res.economiaS };
+      rota.status = "otimizada";
+      refazerHorarios(); salvar(); desenharEditor();
+      if (navigator.vibrate) navigator.vibrate(40);
+      toast(res.economiaM >= 100 ? `Rota calculada: economizou ${Tempos.km(res.economiaM)}.` : "Rota calculada.");
+      $("#e-resultado")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (e) {
+      console.error(e);
+      toast("Não consegui calcular agora. Tente de novo em instantes. (" + e.message + ")");
+      if (R === rota) desenharEditor();
+    }
   }
 
   return { lista, editor, sair };

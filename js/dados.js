@@ -14,3 +14,5 @@ const MODELOS = ["VW Delivery 11.180","VW Delivery 9.170","Mercedes-Benz Accelo 
 // Depois disso a lista é cuidada pelo gestor na tela "Gerenciar motoristas" (senha master), em cada celular.
 const MOTORISTAS = [];
 const NOME_EMPRESA = "Vistoria Amazonas";
+// A loja: ponto de saída e de volta das rotas (coordenada conferida no OpenStreetMap).
+const LOJA = { nome: "Amazonas Decorações", endereco: "Av. Heráclito Graça, 111 - Centro, Fortaleza - CE", lat: -3.7336112, lng: -38.5236313 };
