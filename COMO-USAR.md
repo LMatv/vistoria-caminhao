@@ -15,6 +15,17 @@ Foi feito a partir do protótipo `vistoria-caminhao.html`.
 
 Os dados ficam **só no celular** (não tem servidor nem nuvem). Se apagar os dados do navegador, as vistorias somem.
 
+## Abrir no celular (endereço oficial)
+
+**https://lmatv.github.io/vistoria-caminhao/**
+
+1. No celular Android, abra esse endereço no **Chrome**.
+2. Toque nos **três pontinhos** (canto de cima) → **Adicionar à tela inicial** → **Instalar**.
+3. Pronto: aparece o ícone verde "Vistoria" junto com os outros apps. Depois da primeira abertura ele funciona **mesmo sem internet**.
+4. No iPhone: abra no **Safari** → botão **Compartilhar** → **Adicionar à Tela de Início**.
+
+Cada celular guarda as próprias vistorias. O motorista manda o PDF ao gestor pelo botão **Compartilhar PDF** (abre o WhatsApp direto).
+
 ## Abrir no celular (teste em casa, mesmo Wi-Fi)
 
 1. No PC, abra o PowerShell e rode:
@@ -31,7 +42,7 @@ node servidor.js
 3. Se o Windows perguntar sobre o firewall do "Node.js", clique em **Permitir**.
 
 Nesse modo de teste o botão "Compartilhar PDF" **baixa** o PDF (vai para Downloads); daí é só mandar pelo WhatsApp como documento.
-Para aparecer o botão de compartilhar direto e "Instalar app" na tela inicial, o app precisa estar num endereço **https** (próximo passo: publicar no GitHub Pages, de graça).
+Para compartilhar direto e instalar, use o endereço oficial acima.
 
 ## Para quem for mexer no código
 
@@ -42,3 +53,14 @@ Para aparecer o botão de compartilhar direto e "Instalar app" na tela inicial, 
 - `servidor.js`: servidor local simples.
 - Para cadastrar mais caminhões, edite `FROTA` em `app/js/dados.js`.
 - Ao mudar arquivos do app, aumente o número em `CACHE = "vistoria-v1"` dentro de `app/sw.js` para os celulares pegarem a versão nova.
+
+## Publicar uma versão nova
+
+Código em https://github.com/LMatv/vistoria-caminhao (branch `main`). O site é a branch `gh-pages`, que contém só a pasta `app/`.
+Depois de mudar e fazer commit na `main`:
+
+```powershell
+npm run publicar
+```
+
+Em 1 ou 2 minutos o endereço oficial mostra a versão nova (lembre de aumentar `CACHE` em `app/sw.js`).

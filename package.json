@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node servidor.js",
     "icones": "node scripts/gerar-icones.js",
-    "vendor": "node scripts/copiar-vendor.js"
+    "vendor": "node scripts/copiar-vendor.js",
+    "publicar": "git subtree split --prefix app -b gh-pages && git push origin gh-pages"
   },
   "author": "",
   "license": "ISC",
