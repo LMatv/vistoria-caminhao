@@ -76,9 +76,10 @@ async function rotear() {
   if (nome === "ponto") { partes = ["vistoria"]; if (pontoPorAncora[resto]) params.set("p", pontoPorAncora[resto]); }
 
   if (partes[0] !== "motoristas") gestorLiberado = false;
+  if (!["rotas", "rota"].includes(partes[0])) Rotas.sair();
   // Quem foi excluído pelo gestor precisa escolher o nome de novo.
   if (usuario() && !cadastrado(usuario())) localStorage.removeItem("vc.usuario");
-  if (!usuario() && !["entrar", "motoristas", "gestor", "vincular"].includes(partes[0])) return ir("/entrar", true);
+  if (!usuario() && !["entrar", "motoristas", "gestor", "vincular", "rotas", "rota"].includes(partes[0])) return ir("/entrar", true);
   // Com servidor, a lista de motoristas é do gestor (no servidor), não mais deste celular.
   if (Nuvem.ativa && partes[0] === "motoristas") return ir("/gestor", true);
   if (partes[0] !== "resultado") esconderResultado();
@@ -88,6 +89,8 @@ async function rotear() {
     case "entrar": return telaEntrar();
     case "motoristas": return telaMotoristas();
     case "vincular": return telaVincular(resto);
+    case "rotas": return Rotas.lista(resto);
+    case "rota": return Rotas.editor(resto);
     case "gestor": {
       const sub = { motoristas: Gestor.motoristas, caminhoes: Gestor.caminhoes, senha: Gestor.senha }[resto];
       return (sub || Gestor.inicio)();
@@ -194,6 +197,7 @@ $("#lista-nomes").addEventListener("click", e => {
   ir("/inicio", true);
 });
 $("#btn-gerenciar").onclick = () => ir(Nuvem.ativa ? "/gestor" : "/motoristas");
+$("#btn-rotas").onclick = () => ir("/rotas");
 if (Nuvem.ativa) $("#btn-gerenciar").textContent = "Área do gestor";
 
 /* ---------- Vincular este celular a um motorista (com servidor) ---------- */

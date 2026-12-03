@@ -69,6 +69,19 @@ node servidor.js
 Nesse modo de teste o botão "Compartilhar PDF" **baixa** o PDF (vai para Downloads); daí é só mandar pelo WhatsApp como documento.
 Para compartilhar direto e instalar, use o endereço oficial acima.
 
+## Aba Rotas (só o gerente)
+
+Na tela de entrada tem o botão **Rotas** (com cadeado). Só entra quem souber a **senha master** (depois que o servidor for ligado, passa a ser o login de gestor).
+
+1. **Rotas do dia**: use ‹ › ou toque na data para trocar o dia. Cada cartão mostra o motorista, a placa e quantas entregas.
+2. **Nova rota**: escolha o dia, o horário de saída da loja, o **motorista** e o **caminhão** (placa).
+3. **Entregas**: preencha cliente, endereço, telefone, pedido e o tempo previsto no cliente, e toque em **Adicionar entrega**.
+   - **Colar vários endereços**: cole uma lista, um por linha. Pode ser só o endereço, ou `Cliente; Endereço; Telefone; Pedido`.
+   - Toque numa entrega para corrigir, **ver no mapa** ou remover. Use ▲ ▼ para mudar a ordem.
+4. Tudo é **salvo na hora**, sozinho.
+
+Por enquanto as rotas ficam salvas **no aparelho do gerente**. Quando o servidor (Supabase) for ligado, elas sobem e chegam ao celular de cada motorista. Com o Google Maps ligado, o botão **Calcular melhor rota** coloca as entregas na ordem mais rápida, com trânsito.
+
 ## Servidor: motoristas para todos os celulares (rotas e GPS — fase 1)
 
 > Esta parte está na branch `rotas-gps`. Enquanto `app/js/config.js` estiver em branco, o app funciona exatamente como antes (tudo só no celular).

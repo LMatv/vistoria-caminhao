@@ -96,6 +96,55 @@ test("sem servidor: o app funciona como antes (entrar, vistoria completa, PDF)",
   await ctx.close();
 });
 
+test("aba Rotas: só o gerente entra (senha master) e monta a rota do motorista", async () => {
+  const { ctx, page } = await novoCelular();
+  await page.goto(base);
+  // Sem senha master ainda: a aba manda criar
+  await page.click("#btn-rotas");
+  await page.locator("#r-criar").click();
+  await page.fill("#m-senha1", "5555"); await page.fill("#m-senha2", "5555");
+  await page.click("#form-master button");
+  await page.fill("#novo-nome", "Claudeci"); await page.click("#form-novo button");
+  await page.click("#motoristas-voltar");
+  // Motorista não entra sem a senha
+  await page.click("#btn-rotas");
+  await page.fill("#r-senha", "1111"); await page.click("#form-rotas button");
+  await toast(page).filter({ hasText: "Senha master errada" }).waitFor();
+  await page.fill("#r-senha", "5555"); await page.click("#form-rotas button");
+  await page.locator(".lista-rotas .vazio").waitFor();
+  // Nova rota
+  await page.click("#r-nova");
+  await page.selectOption("#e-motorista", "Claudeci");
+  await page.fill("#e-caminhao", "pnx2a61");
+  await page.locator("#e-placa-msg", { hasText: "Caminhão cadastrado" }).waitFor();
+  await page.fill("#p-cliente", "Ana Costa"); await page.fill("#p-endereco", "Rua Tibúrcio Cavalcante, 1500 - Aldeota");
+  await page.fill("#p-descricao", "Pedido 812"); await page.click("#form-parada button");
+  await page.fill("#p-endereco", "Av. Santos Dumont, 3000"); await page.click("#form-parada button");
+  await page.click(".colar summary");
+  await page.fill("#p-lote", "Bruno Reis; Rua Silva Paulet, 200; 85988887777; Pedido 900\nAv. Beira Mar, 4000");
+  await page.click("#p-lote-ok");
+  await page.locator(".paradas > li").nth(3).waitFor();
+  assert.equal(await page.locator(".paradas > li").count(), 4);
+  // Leva a última para o topo
+  for (let i = 3; i > 0; i--) await page.locator(`[data-sobe="${i}"]`).click();
+  assert.match(await page.locator(".paradas > li").first().textContent(), /Beira Mar/);
+  await page.locator("#painel-acao", { hasText: "Salvo" }).waitFor();
+  await page.click("#painel-voltar");
+  await page.locator(".lista-rotas button", { hasText: "Claudeci" }).waitFor();
+  assert.match(await page.locator(".lista-rotas button").textContent(), /PNX2A61[\s\S]*4 entregas/);
+  // Recarregou: pede a senha de novo, e a rota continua salva
+  await page.reload();
+  await page.locator("#form-rotas").waitFor();
+  await page.fill("#r-senha", "5555"); await page.click("#form-rotas button");
+  await page.locator(".lista-rotas button", { hasText: "Claudeci" }).waitFor();
+  // A vistoria do motorista continua funcionando
+  await page.goto(base + "#entrar");
+  await page.click("#lista-nomes button[data-nome='Claudeci']");
+  await page.locator("#inicio-nome", { hasText: "Claudeci" }).waitFor();
+  assert.deepEqual(page.erros, []);
+  await ctx.close();
+});
+
 test("com servidor: gestor cadastra, celular vincula com senha master, vistoria sem internet", async () => {
   const nuvem = new SupabaseFalso("https://teste.supabase.co");
   nuvem.criarGestor("lucas@empresa.com", "segredo123");
