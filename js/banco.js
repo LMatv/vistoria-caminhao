@@ -1,8 +1,9 @@
 /* Banco no próprio celular (IndexedDB).
    - "vistorias": uma linha por vistoria (rascunho ou finalizada)
-   - "fotos": as fotos de cada item, guardadas como arquivo (Blob)        */
+   - "fotos": as fotos de cada item, guardadas como arquivo (Blob)
+   - "rotas": rotas montadas pelo gerente neste aparelho (sobem ao servidor quando ele for ligado) */
 const Banco = (() => {
-  const NOME = "vistoria-caminhao", VERSAO = 1;
+  const NOME = "vistoria-caminhao", VERSAO = 2;
   let conexao;
 
   function abrir() {
@@ -18,6 +19,10 @@ const Banco = (() => {
         if (!db.objectStoreNames.contains("fotos")) {
           const f = db.createObjectStore("fotos", { keyPath: "id" });
           f.createIndex("vistoriaId", "vistoriaId");
+        }
+        if (!db.objectStoreNames.contains("rotas")) {
+          const r = db.createObjectStore("rotas", { keyPath: "id" });
+          r.createIndex("data", "data");
         }
       };
       req.onsuccess = () => ok(req.result);
@@ -53,6 +58,10 @@ const Banco = (() => {
     salvarFoto: f => tx("fotos", "readwrite", t => pedido(t.objectStore("fotos").put(f))),
     foto: id => tx("fotos", "readonly", t => pedido(t.objectStore("fotos").get(id))),
     apagarFoto: id => tx("fotos", "readwrite", t => pedido(t.objectStore("fotos").delete(id))),
+    salvarRota: r => tx("rotas", "readwrite", t => pedido(t.objectStore("rotas").put(r))),
+    rota: id => tx("rotas", "readonly", t => pedido(t.objectStore("rotas").get(id))),
+    rotasDoDia: data => tx("rotas", "readonly", t => pedido(t.objectStore("rotas").index("data").getAll(data))),
+    apagarRota: id => tx("rotas", "readwrite", t => pedido(t.objectStore("rotas").delete(id))),
     apagarVistoria: id => tx(["vistorias", "fotos"], "readwrite", async t => {
       t.objectStore("vistorias").delete(id);
       const fotos = t.objectStore("fotos");

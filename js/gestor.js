@@ -43,7 +43,11 @@ const Gestor = (() => {
       $("#form-gestor").onsubmit = async e => {
         e.preventDefault();
         const b = e.submitter || $("#form-gestor button"); b.disabled = true; b.textContent = "Entrando…";
-        try { await Nuvem.entrarGestor($("#g-email").value, $("#g-senha").value); toast("Bem-vindo!"); inicio(); }
+        try {
+          await Nuvem.entrarGestor($("#g-email").value, $("#g-senha").value); toast("Bem-vindo!");
+          const depois = sessionStorage.getItem("vc.depoisLogin"); sessionStorage.removeItem("vc.depoisLogin");
+          depois ? ir(depois, true) : inicio();
+        }
         catch (err) { toast(Nuvem.mensagem(err)); b.disabled = false; b.textContent = "Entrar como gestor"; }
       };
       return $("#g-email").focus();
@@ -56,6 +60,7 @@ const Gestor = (() => {
     corpo.innerHTML = `
       ${temSenha === false ? `<div class="rascunho"><b>Crie a senha master</b><p>Ela é usada uma única vez em cada celular novo, para vincular o aparelho ao motorista.</p><div class="acoes"><button class="continuar" data-ir="/gestor/senha">Criar agora</button></div></div>` : ""}
       <nav class="menu-gestor">
+        <button data-ir="/rotas"><span class="ic" aria-hidden="true">🗺️</span><span>Rotas<small>Montar as rotas dos motoristas</small></span><span class="seta">›</span></button>
         <button data-ir="/gestor/motoristas"><span class="ic" aria-hidden="true">👷</span><span>Motoristas<small>${ativos(ms)} ativos</small></span><span class="seta">›</span></button>
         <button data-ir="/gestor/caminhoes"><span class="ic" aria-hidden="true">🚚</span><span>Caminhões<small>${ativos(cs)} ativos</small></span><span class="seta">›</span></button>
         <button data-ir="/gestor/senha"><span class="ic" aria-hidden="true">🔑</span><span>Senha master<small>${temSenha ? "Criada · trocar" : "Ainda não criada"}</small></span><span class="seta">›</span></button>
