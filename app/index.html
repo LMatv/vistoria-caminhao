@@ -23,15 +23,20 @@
       <h1>Vistoria Amazonas</h1>
       <p>Checklist de saída e retorno do caminhão</p>
     </div>
-    <form class="cartao" id="form-login" autocomplete="off">
-      <div class="campo">
-        <label for="login-nome">Qual é o seu nome?</label>
-        <input id="login-nome" list="lista-nomes" placeholder="Nome e sobrenome" autocapitalize="words" required minlength="3">
-        <datalist id="lista-nomes"></datalist>
-        <small>Seu nome vai em todas as vistorias e relatórios.</small>
-      </div>
-      <button class="btn-grande" type="submit">Entrar</button>
-    </form>
+    <div class="cartao">
+      <h2 class="titulo-login">Toque no seu nome</h2>
+      <ul class="lista-nomes" id="lista-nomes"></ul>
+    </div>
+    <button class="link-gestor" id="btn-gerenciar">Gerenciar motoristas (senha master)</button>
+  </section>
+
+  <!-- ============ MOTORISTAS (gestor, senha master) ============ -->
+  <section class="tela tela-motoristas" id="tela-motoristas" hidden>
+    <header class="topo-inicio">
+      <button class="voltar" id="motoristas-voltar" aria-label="Voltar">‹</button>
+      <div><small>Gestor</small><strong>Motoristas</strong></div>
+    </header>
+    <div class="inicio-corpo" id="motoristas-corpo"></div>
   </section>
 
   <!-- ============ INÍCIO ============ -->

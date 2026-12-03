@@ -5,7 +5,10 @@ Foi feito a partir do protótipo `vistoria-caminhao.html`.
 
 ## O que o app faz
 
-1. **Entrar**: o motorista digita o nome uma vez. O celular lembra o nome.
+1. **Entrar**: o motorista **toca no próprio nome** numa lista (não digita). O celular lembra: das próximas vezes o app já abre com o nome dele, sempre escrito igual. "Trocar" volta para a lista.
+   - **Gerenciar motoristas (senha master)**: link embaixo da lista. Na primeira vez o gestor cria a senha master; depois, com ela, adiciona e exclui nomes.
+   - A senha não pode ser recuperada (anote). A lista e a senha ficam em cada celular: cadastre os motoristas em cada aparelho que for usado.
+   - Quem for excluído sai do app e precisa escolher outro nome; as vistorias antigas dele continuam no histórico.
 2. **Início**: botões "Vistoria de saída" e "Vistoria de retorno", mais o **histórico** de vistorias feitas nesse celular.
 3. **Vistoria**: igual ao protótipo. Desenho do caminhão em 6 vistas, pontos numerados, 63 itens (OK / Atenção / Defeito, ou nível OK / Baixo / Completei).
    - Foto obrigatória em pneus, extintor e limpeza, e em qualquer item com problema. A foto sai com data, hora e placa carimbadas.
@@ -69,7 +72,7 @@ Para compartilhar direto e instalar, use o endereço oficial acima.
 ## Para quem for mexer no código
 
 - `app/` é o app inteiro (HTML, CSS e JavaScript puro, sem compilação).
-  - `js/dados.js`: lista de itens do checklist, vistas, pontos, frota (placas cadastradas), modelos e nomes sugeridos.
+  - `js/dados.js`: lista de itens do checklist, vistas, pontos, frota (placas cadastradas), modelos e `MOTORISTAS` (nomes que já vêm cadastrados num celular novo; opcional).
   - `js/app.js`: telas e regras. `js/relatorio.js`: relatório e PDF. `js/banco.js`: banco no celular (IndexedDB). `js/fotos.js`: reduz e carimba as fotos.
   - `sw.js` + `manifest.webmanifest`: funciona sem internet e pode ser instalado (só em https).
 - `servidor.js`: servidor local simples.

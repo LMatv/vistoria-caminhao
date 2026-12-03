@@ -10,6 +10,7 @@ const FROTA = [
   {placa:"PNX2A61", modelo:"VW Delivery 11.180"}
 ];
 const MODELOS = ["VW Delivery 11.180","VW Delivery 9.170","Mercedes-Benz Accelo 1016","Ford Cargo 816","Iveco Daily 70C17"];
-// Nomes sugeridos na tela de entrada (o motorista também pode digitar outro).
-const MOTORISTAS = ["João Batista Silva","Pedro Henrique Lima","Francisco Alves","Antônio Carlos Souza","Raimundo Nonato"];
+// Motoristas que já aparecem na primeira vez que o app abre num celular novo.
+// Depois disso a lista é cuidada pelo gestor na tela "Gerenciar motoristas" (senha master), em cada celular.
+const MOTORISTAS = [];
 const NOME_EMPRESA = "Vistoria Amazonas";

@@ -75,12 +75,16 @@ async function rotear() {
   let partes = [nome, resto].filter(Boolean);
   if (nome === "ponto") { partes = ["vistoria"]; if (pontoPorAncora[resto]) params.set("p", pontoPorAncora[resto]); }
 
-  if (!usuario() && partes[0] !== "entrar") return ir("/entrar", true);
+  if (partes[0] !== "motoristas") gestorLiberado = false;
+  // Quem foi excluído pelo gestor precisa escolher o nome de novo.
+  if (usuario() && !cadastrado(usuario())) localStorage.removeItem("vc.usuario");
+  if (!usuario() && !["entrar", "motoristas"].includes(partes[0])) return ir("/entrar", true);
   if (partes[0] !== "resultado") esconderResultado();
   if (partes[0] !== "vistoria" || !params.get("p")) fecharSheetVisual();
 
   switch (partes[0]) {
     case "entrar": return telaEntrar();
+    case "motoristas": return telaMotoristas();
     case "vistoria": {
       if (!S.v) S.v = await Banco.rascunho();
       if (!S.v) return ir("/inicio", true);
@@ -96,24 +100,132 @@ async function rotear() {
 }
 window.addEventListener("hashchange", rotear);
 
+/* ---------- Motoristas cadastrados (lista guardada no celular) ---------- */
+// O motorista entra tocando no próprio nome; assim o nome sai sempre igual em todas as vistorias.
+// Só o gestor, com a senha master, adiciona ou remove nomes.
+const chaveNome = n => String(n).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+function motoristas() {
+  const salvo = localStorage.getItem("vc.motoristas");
+  if (salvo) return JSON.parse(salvo);
+  // Primeira vez com esta versão: aproveita os nomes que já foram digitados neste celular.
+  const antigos = JSON.parse(localStorage.getItem("vc.nomes") || "[]");
+  const lista = [];
+  [usuario(), ...antigos, ...MOTORISTAS].forEach(n => { n = String(n || "").trim(); if (n && !lista.some(x => chaveNome(x) === chaveNome(n))) lista.push(n); });
+  lista.sort((x, y) => x.localeCompare(y, "pt-BR"));
+  salvarMotoristas(lista);
+  return lista;
+}
+function salvarMotoristas(lista) { localStorage.setItem("vc.motoristas", JSON.stringify(lista)); }
+const cadastrado = nome => motoristas().some(n => chaveNome(n) === chaveNome(nome));
+
+/* ---------- Senha master (guardada só como "impressão digital" SHA-256, nunca a senha em si) ---------- */
+function sha256(texto) {
+  const K = [], H = [];
+  for (let n = 2, c = 0; c < 64; n++) {
+    if ([...Array(n).keys()].slice(2).some(d => n % d === 0)) continue;
+    if (c < 8) H[c] = (Math.pow(n, 1 / 2) % 1) * 2 ** 32 | 0;
+    K[c++] = (Math.pow(n, 1 / 3) % 1) * 2 ** 32 | 0;
+  }
+  const bytes = [...new TextEncoder().encode(texto)], len = bytes.length * 8;
+  bytes.push(0x80); while (bytes.length % 64 !== 56) bytes.push(0);
+  for (let i = 7; i >= 0; i--) bytes.push(i > 3 ? 0 : (len >>> (i * 8)) & 255);
+  const r = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < bytes.length; o += 64) {
+    const w = [];
+    for (let i = 0; i < 64; i++) {
+      if (i < 16) w[i] = (bytes[o + i * 4] << 24) | (bytes[o + i * 4 + 1] << 16) | (bytes[o + i * 4 + 2] << 8) | bytes[o + i * 4 + 3];
+      else { const s0 = r(w[i - 15], 7) ^ r(w[i - 15], 18) ^ (w[i - 15] >>> 3), s1 = r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ (w[i - 2] >>> 10); w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0; }
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((x, i) => H[i] = (H[i] + x) | 0);
+  }
+  return H.map(x => (x >>> 0).toString(16).padStart(8, "0")).join("");
+}
+const masterSalvo = () => JSON.parse(localStorage.getItem("vc.master") || "null");
+function criarMaster(senha) {
+  const sal = Array.from({ length: 16 }, () => Math.floor(Math.random() * 256).toString(16).padStart(2, "0")).join("");
+  localStorage.setItem("vc.master", JSON.stringify({ sal, hash: sha256(sal + senha) }));
+}
+const conferirMaster = senha => { const m = masterSalvo(); return !!m && sha256(m.sal + senha) === m.hash; };
+let gestorLiberado = false; // vale só enquanto estiver na tela de motoristas
+
 /* ---------- Entrar ---------- */
 function telaEntrar() {
   mostrarTela("tela-login");
-  const salvos = JSON.parse(localStorage.getItem("vc.nomes") || "[]");
-  const nomes = [...new Set([...salvos, ...MOTORISTAS])];
-  $("#lista-nomes").innerHTML = nomes.map(n => `<option value="${esc(n)}">`).join("");
-  $("#login-nome").value = usuario();
+  const lista = motoristas(), atual = usuario();
+  $("#lista-nomes").innerHTML = lista.length
+    ? lista.map(n => `<li><button data-nome="${esc(n)}" class="${chaveNome(n) === chaveNome(atual) ? "atual" : ""}"><span class="inicial" aria-hidden="true">${esc(n.trim()[0].toUpperCase())}</span><span>${esc(n)}</span></button></li>`).join("")
+    : `<li class="vazio">Nenhum motorista cadastrado neste celular.<br>O gestor precisa cadastrar os nomes em "Gerenciar motoristas".</li>`;
 }
-$("#form-login").addEventListener("submit", e => {
-  e.preventDefault();
-  const nome = $("#login-nome").value.trim().replace(/\s+/g, " ");
-  if (nome.length < 3) return toast("Digite seu nome (pelo menos 3 letras).");
-  localStorage.setItem("vc.usuario", nome);
-  const salvos = JSON.parse(localStorage.getItem("vc.nomes") || "[]").filter(n => n !== nome);
-  localStorage.setItem("vc.nomes", JSON.stringify([nome, ...salvos].slice(0, 20)));
+$("#lista-nomes").addEventListener("click", e => {
+  const b = e.target.closest("button[data-nome]"); if (!b) return;
+  localStorage.setItem("vc.usuario", b.dataset.nome);
   ir("/inicio", true);
 });
+$("#btn-gerenciar").onclick = () => ir("/motoristas");
 $("#btn-sair").onclick = () => ir("/entrar");
+
+/* ---------- Gerenciar motoristas (gestor) ---------- */
+function telaMotoristas() {
+  mostrarTela("tela-motoristas");
+  const corpo = $("#motoristas-corpo");
+  if (!masterSalvo()) {
+    corpo.innerHTML = `<form class="cartao" id="form-master" autocomplete="off">
+      <p class="aviso-master">Primeiro acesso: crie a <b>senha master</b>. Só quem souber essa senha poderá adicionar ou excluir motoristas neste celular. Anote em lugar seguro: ela não pode ser recuperada.</p>
+      <div class="campo"><label for="m-senha1">Nova senha master</label><input id="m-senha1" type="password" inputmode="numeric" minlength="4" required autocomplete="new-password"></div>
+      <div class="campo"><label for="m-senha2">Repita a senha</label><input id="m-senha2" type="password" inputmode="numeric" minlength="4" required autocomplete="new-password"><small>Pelo menos 4 caracteres.</small></div>
+      <button class="btn-grande" type="submit">Criar senha e continuar</button>
+    </form>`;
+    $("#form-master").onsubmit = e => {
+      e.preventDefault();
+      const s1 = $("#m-senha1").value, s2 = $("#m-senha2").value;
+      if (s1.length < 4) return toast("A senha precisa ter pelo menos 4 caracteres.");
+      if (s1 !== s2) return toast("As duas senhas não são iguais. Digite de novo.");
+      criarMaster(s1); gestorLiberado = true; toast("Senha master criada."); telaMotoristas();
+    };
+    return $("#m-senha1").focus();
+  }
+  if (!gestorLiberado) {
+    corpo.innerHTML = `<form class="cartao" id="form-master" autocomplete="off">
+      <div class="campo"><label for="m-senha">Senha master</label><input id="m-senha" type="password" inputmode="numeric" required autocomplete="current-password"></div>
+      <button class="btn-grande" type="submit">Entrar como gestor</button>
+    </form>`;
+    $("#form-master").onsubmit = e => {
+      e.preventDefault();
+      if (!conferirMaster($("#m-senha").value)) { $("#m-senha").value = ""; return toast("Senha master errada."); }
+      gestorLiberado = true; telaMotoristas();
+    };
+    return $("#m-senha").focus();
+  }
+  const lista = motoristas();
+  corpo.innerHTML = `<form class="cartao" id="form-novo" autocomplete="off">
+      <div class="campo"><label for="novo-nome">Adicionar motorista</label><input id="novo-nome" placeholder="Nome e sobrenome" autocapitalize="words" required minlength="3"></div>
+      <button class="btn-grande" type="submit">Adicionar</button>
+    </form>
+    <h2 class="titulo-secao">Cadastrados (${lista.length})</h2>
+    <ul class="lista-gestor">${lista.length ? lista.map(n => `<li><span>${esc(n)}</span><button class="excluir" data-excluir="${esc(n)}" aria-label="Excluir ${esc(n)}">Excluir</button></li>`).join("") : `<li class="vazio">Nenhum motorista ainda.</li>`}</ul>`;
+  $("#form-novo").onsubmit = e => {
+    e.preventDefault();
+    const nome = $("#novo-nome").value.trim().replace(/\s+/g, " ");
+    if (nome.length < 3) return toast("Digite o nome (pelo menos 3 letras).");
+    if (cadastrado(nome)) return toast(`${nome} já está cadastrado.`);
+    const nova = [...motoristas(), nome].sort((x, y) => x.localeCompare(y, "pt-BR"));
+    salvarMotoristas(nova); toast(`${nome} adicionado.`); telaMotoristas(); $("#novo-nome").focus();
+  };
+  corpo.querySelectorAll("[data-excluir]").forEach(b => b.onclick = async () => {
+    const nome = b.dataset.excluir;
+    if (!await perguntar(`Excluir ${nome}? Ele não vai mais conseguir entrar neste celular. As vistorias que ele já fez continuam no histórico.`, "Excluir")) return;
+    salvarMotoristas(motoristas().filter(n => n !== nome));
+    if (chaveNome(usuario()) === chaveNome(nome)) localStorage.removeItem("vc.usuario");
+    toast(`${nome} excluído.`); telaMotoristas();
+  });
+}
+$("#motoristas-voltar").onclick = () => { gestorLiberado = false; ir(usuario() ? "/inicio" : "/entrar"); };
 
 /* ---------- Início + histórico ---------- */
 async function telaInicio() {
