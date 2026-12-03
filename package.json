@@ -6,7 +6,9 @@
     "start": "node servidor.js",
     "icones": "node scripts/gerar-icones.js",
     "vendor": "node scripts/copiar-vendor.js",
-    "publicar": "git subtree split --prefix app -b gh-pages && git push origin gh-pages"
+    "publicar": "git subtree split --prefix app -b gh-pages && git push origin gh-pages",
+    "test": "node --test tests/navegador.test.js && bash tests/banco/rodar.sh",
+    "teste:banco": "bash tests/banco/rodar.sh"
   },
   "author": "",
   "license": "ISC",
@@ -14,6 +16,7 @@
   "devDependencies": {
     "@fontsource/barlow": "^5.3.0",
     "@fontsource/barlow-condensed": "^5.3.0",
+    "@supabase/supabase-js": "^2.120.0",
     "jspdf": "^2.5.2"
   },
   "private": true
