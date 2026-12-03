@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "Vistoria Amazonas",
+    "slug": "vistoria-caminhao",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icone.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#0F5132",
+    "splash": { "backgroundColor": "#0F5132" },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.lmatv.vistoria",
+      "infoPlist": { "NSCameraUsageDescription": "Para tirar as fotos da vistoria do caminhão." }
+    },
+    "android": {
+      "package": "com.lmatv.vistoria",
+      "adaptiveIcon": { "foregroundImage": "./assets/icone-android.png", "backgroundColor": "#0F5132" },
+      "permissions": ["CAMERA"]
+    },
+    "plugins": ["expo-sharing"]
+  }
+}

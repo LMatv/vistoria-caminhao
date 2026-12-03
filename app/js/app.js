@@ -406,5 +406,5 @@ setInterval(atualizarRelogio, 1000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) salvarAgora(); });
 
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
-if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && window.isSecureContext && !window.ReactNativeWebView) navigator.serviceWorker.register("sw.js").catch(() => {});
 rotear();

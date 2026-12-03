@@ -15,6 +15,28 @@ Foi feito a partir do protótipo `vistoria-caminhao.html`.
 
 Os dados ficam **só no celular** (não tem servidor nem nuvem). Se apagar os dados do navegador, as vistorias somem.
 
+## Abrir no Expo Go (app gratuito)
+
+1. No PC, abra o PowerShell e rode estes dois comandos, um de cada vez (deixe a janela aberta):
+
+```powershell
+cd C:\Users\Usuario\Documents\vistoria-caminhao\celular
+```
+
+```powershell
+npm start
+```
+
+2. No celular (mesmo Wi-Fi do PC), abra o **Expo Go** e digite o endereço: `exp://192.168.1.244:8082`
+   (o Meu Dia continua no `:8081`; a vistoria usa o `:8082`).
+3. Na primeira vez o Expo Go demora um pouco para carregar. A câmera pede permissão na primeira foto: toque em **Permitir**.
+
+No Expo Go o botão **Compartilhar PDF** abre o menu do celular (WhatsApp, e-mail, Drive…).
+As vistorias ficam guardadas dentro do Expo Go, separadas das feitas pelo site.
+
+Para quem mexe no código: a pasta `celular/` é o app Expo. Ele mostra o mesmo app da pasta `app/`, juntado num arquivo só
+(`celular/pagina.js`, gerado por `npm run montar` — o `npm start` já faz isso sozinho).
+
 ## Abrir no celular (endereço oficial)
 
 **https://lmatv.github.io/vistoria-caminhao/**

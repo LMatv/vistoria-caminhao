@@ -1,0 +1,20 @@
+{
+  "name": "vistoria-celular",
+  "version": "1.0.0",
+  "main": "index.js",
+  "private": true,
+  "scripts": {
+    "montar": "node ../scripts/montar-celular.js",
+    "start": "node ../scripts/montar-celular.js && expo start --port 8082"
+  },
+  "dependencies": {
+    "expo": "~58.1.0",
+    "expo-file-system": "~58.0.16",
+    "expo-sharing": "~58.0.24",
+    "expo-status-bar": "~58.0.5",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-webview": "14.0.1"
+  }
+}
