@@ -68,7 +68,8 @@ insert into rotas (id, data, motorista_id, origem_lat, origem_lng, status) value
   ('00000000-0000-0000-0000-0000000000d2', current_date, (select id from motoristas where nome = 'Maria Souza'), -3.73, -38.52, 'otimizada');
 insert into entregas (id, rota_id, cliente_id, ordem) values
   ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c1', 1),
-  ('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000c2', 1);
+  ('00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000c2', 1),
+  ('00000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000c2', 2);
 do $$ begin
   insert into rotas (data, motorista_id, origem_lat, origem_lng, status)
   values (current_date, (select id from motoristas where nome = 'João Silva'), 0, 0, 'em_andamento');
@@ -80,7 +81,8 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000b1');
 select pg_temp.confere((select count(*) from rotas) = 1, 'João vê só a própria rota');
 select pg_temp.confere((select count(*) from entregas) = 1, 'João vê só as próprias entregas');
 select pg_temp.confere((select count(*) from clientes) = 1, 'João vê só os clientes da rota dele');
-update entregas set status = 'entregue', chegou_em = now() - interval '12 minutes', concluida_em = now(), recebedor_nome = 'Ana'
+update entregas set status = 'entregue', chegou_em = now() - interval '12 minutes', concluida_em = now(), recebedor_nome = 'Ana',
+  foto_url = '00000000-0000-0000-0000-0000000000d1/00000000-0000-0000-0000-0000000000e1-foto.jpg'
   where id = '00000000-0000-0000-0000-0000000000e1';
 select pg_temp.confere((select tempo_no_cliente_s from entregas_tempos where id = '00000000-0000-0000-0000-0000000000e1') between 715 and 725, 'tempo no cliente calculado (12 min)');
 do $$ begin
@@ -100,6 +102,77 @@ do $$ begin
   values ('00000000-0000-0000-0000-0000000000d2', meu_motorista(), now(), -3.73, -38.52);
   raise exception 'FALHOU: posição na rota de outro';
 exception when insufficient_privilege then raise notice 'ok - não envia posição na rota de outro'; end $$;
+select pg_temp.confere((select tempo_no_cliente_s from entregas_tempos where id = '00000000-0000-0000-0000-0000000000e1') is not null
+  and (select total_parada_s from entregas_tempos where id = '00000000-0000-0000-0000-0000000000e1') is null, 'total da parada só existe com saiu_para_em');
+do $$ begin
+  update entregas set status = 'entregue', recebedor_nome = 'Ana' where id = '00000000-0000-0000-0000-0000000000e3';
+  raise exception 'FALHOU: entregou sem foto';
+exception when check_violation then raise notice 'ok - "Entregue" exige foto'; end $$;
+do $$ begin
+  update entregas set status = 'nao_entregue', foto_url = 'x/y.jpg' where id = '00000000-0000-0000-0000-0000000000e3';
+  raise exception 'FALHOU: não entregue sem motivo';
+exception when check_violation then raise notice 'ok - "Não entregue" exige motivo'; end $$;
+do $$ begin
+  perform resumo_rota('00000000-0000-0000-0000-0000000000d2');
+  raise exception 'FALHOU: João calculou o resumo da rota da Maria';
+exception when raise_exception then
+  if sqlerrm like 'FALHOU%' then raise; end if;
+  raise notice 'ok - motorista não vê o resumo da rota de outro';
+end $$;
+select pg_temp.confere((select count(*) from desempenho_motoristas(current_date - 30, current_date)) = 0, 'motorista não vê o desempenho dos colegas');
+do $$ begin
+  perform limpar_posicoes_antigas();
+  raise exception 'FALHOU: motorista rodou a limpeza';
+exception when insufficient_privilege then raise notice 'ok - motorista não roda a limpeza'; end $$;
+reset role;
+
+-- Rastro simulado da rota do João (gestor grava os pontos com o horário que quiser):
+--   50 s a 90 km/h (1 excesso), 100 m a 36 km/h, 12 min parado longe dos clientes e da loja (1 parada fora).
+select pg_temp.como('00000000-0000-0000-0000-0000000000a1');
+update rotas set iniciada_em = now() - interval '61 minutes' where id = '00000000-0000-0000-0000-0000000000d1';
+insert into posicoes (rota_id, motorista_id, registrada_em, lat, lng, precisao_m, velocidade_kmh)
+select '00000000-0000-0000-0000-0000000000d1', (select id from motoristas where nome = 'João Silva'),
+       now() - interval '1 hour' + i * interval '10 seconds', -3.80 - i * 0.002248, -38.60, 8, 90
+  from generate_series(0, 5) i;
+insert into posicoes (rota_id, motorista_id, registrada_em, lat, lng, precisao_m, velocidade_kmh)
+select '00000000-0000-0000-0000-0000000000d1', (select id from motoristas where nome = 'João Silva'),
+       now() - interval '1 hour' + interval '60 seconds' + k * interval '10 seconds', -3.81214, -38.60, 8, case when k = 0 then 36 else 0 end
+  from generate_series(0, 73) k;
+insert into posicoes (rota_id, motorista_id, registrada_em, lat, lng, precisao_m, velocidade_kmh) values
+  ('00000000-0000-0000-0000-0000000000d1', (select id from motoristas where nome = 'João Silva'),
+   now() - interval '1 hour' + interval '800 seconds', -3.81304, -38.60, 8, 36),
+  -- ruído: precisão ruim e salto impossível (são descartados)
+  ('00000000-0000-0000-0000-0000000000d1', (select id from motoristas where nome = 'João Silva'),
+   now() - interval '1 hour' + interval '805 seconds', -3.90, -38.60, 120, 0),
+  ('00000000-0000-0000-0000-0000000000d1', (select id from motoristas where nome = 'João Silva'),
+   now() - interval '1 hour' + interval '806 seconds', -3.95, -38.60, 5, 0);
+do $$ begin
+  insert into posicoes (rota_id, motorista_id, registrada_em, lat, lng)
+  select rota_id, motorista_id, registrada_em, lat, lng from posicoes
+   where rota_id = '00000000-0000-0000-0000-0000000000d1' order by registrada_em limit 1;
+  raise exception 'FALHOU: aceitou ponto repetido';
+exception when unique_violation then raise notice 'ok - ponto repetido (mesmo horário) é recusado'; end $$;
+reset role;
+
+select pg_temp.como('00000000-0000-0000-0000-0000000000b1');
+create temp table resumo as select encerrar_rota('00000000-0000-0000-0000-0000000000d1') as r;
+select pg_temp.confere((select (r->>'status') from resumo) = 'concluida', 'João encerra a própria rota');
+select pg_temp.confere((select (r->>'excessos')::int from resumo) = 1, 'resumo: 1 excesso acima de 80 km/h por 30 s ou mais');
+select pg_temp.confere((select (r->>'paradas_fora')::int from resumo) = 1, 'resumo: 1 parada fora de entrega (12 min)');
+select pg_temp.confere((select (r->>'pontos_descartados')::int from resumo) = 2, 'resumo: ruído descartado (precisão e salto)');
+select pg_temp.confere((select (r->>'vel_maxima_kmh')::real from resumo) between 80 and 91, 'resumo: velocidade máxima (p98)');
+select pg_temp.confere((select (r->>'distancia_real_m')::int from resumo) > 1300, 'resumo: distância real somada');
+insert into posicoes (rota_id, motorista_id, registrada_em, lat, lng)
+  values ('00000000-0000-0000-0000-0000000000d1', meu_motorista(), now() - interval '30 seconds', -3.73, -38.52);
+select pg_temp.confere(true, 'fila offline: ponto antigo entra depois de encerrar a rota');
+insert into gps_sem_sinal (rota_id, motorista_id, inicio, fim, motivo)
+  values ('00000000-0000-0000-0000-0000000000d1', meu_motorista(), now() - interval '20 minutes', now() - interval '18 minutes', 'sem_posicao');
+select pg_temp.confere(true, 'motorista registra intervalo sem sinal de GPS');
+reset role;
+
+select pg_temp.como('00000000-0000-0000-0000-0000000000a1');
+select pg_temp.confere((select excessos from desempenho_motoristas(current_date, current_date) where nome = 'João Silva') = 1, 'gestor vê o desempenho do João');
+select pg_temp.confere((select count(*) from desempenho_motoristas(current_date, current_date)) = 2, 'desempenho lista todos os motoristas ativos');
 reset role;
 
 -- O outro celular (não vinculado) não vê nada, e é bloqueado após 5 senhas erradas
