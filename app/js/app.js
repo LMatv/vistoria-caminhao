@@ -169,11 +169,14 @@ const conferirMaster = senha => { const m = masterSalvo(); return !!m && sha256(
 let gestorLiberado = false; // vale só enquanto estiver na tela de motoristas
 
 /* ---------- Entrar ---------- */
+let buscandoNomes = false; // true só enquanto a lista do servidor ainda não respondeu
 function telaEntrar() {
   mostrarTela("tela-login");
-  desenharNomes();
   // Com servidor: busca a lista atualizada (quem o gestor cadastrou no computador aparece aqui).
-  if (Nuvem.ativa) Nuvem.atualizar().then(desenharNomes).catch(e => {
+  buscandoNomes = Nuvem.ativa;
+  desenharNomes();
+  if (Nuvem.ativa) Nuvem.atualizar().then(() => { buscandoNomes = false; desenharNomes(); }).catch(e => {
+    buscandoNomes = false;
     console.warn(e);
     if (!motoristas().length) $("#lista-nomes").innerHTML = `<li class="vazio">${esc(Nuvem.mensagem(e))}<br>Na primeira vez, o celular precisa de internet para buscar a lista de motoristas.</li>`;
   });
@@ -183,7 +186,8 @@ function desenharNomes() {
   const lista = motoristas(), atual = Nuvem.ativa ? Nuvem.vinculo()?.nome || "" : usuario();
   $("#lista-nomes").innerHTML = lista.length
     ? lista.map(n => `<li><button data-nome="${esc(n)}" class="${chaveNome(n) === chaveNome(atual) ? "atual" : ""}"><span class="inicial" aria-hidden="true">${esc(n.trim()[0].toUpperCase())}</span><span>${esc(n)}</span>${Nuvem.ativa && chaveNome(n) === chaveNome(atual) ? `<small class="vinculado">este celular</small>` : ""}</button></li>`).join("")
-    : Nuvem.ativa ? `<li class="vazio">Buscando motoristas…</li>`
+    : Nuvem.ativa && buscandoNomes ? `<li class="vazio">Buscando motoristas…</li>`
+    : Nuvem.ativa ? `<li class="vazio">Nenhum motorista cadastrado ainda.<br>O gestor cadastra os nomes na "Área do gestor".</li>`
     : `<li class="vazio">Nenhum motorista cadastrado neste celular.<br>O gestor precisa cadastrar os nomes em "Gerenciar motoristas".</li>`;
 }
 $("#lista-nomes").addEventListener("click", e => {
