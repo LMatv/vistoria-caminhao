@@ -1,6 +1,6 @@
 /* Funciona sem internet: guarda os arquivos do app no celular.
    Sempre tenta a versão nova primeiro; se não tiver sinal, usa a guardada. */
-const CACHE = "vistoria-v8";
+const CACHE = "vistoria-v9";
 const ARQUIVOS = [
   "./", "index.html", "css/app.css", "manifest.webmanifest",
   "js/config.js", "js/dados.js", "js/desenhos.js", "js/banco.js", "js/fotos.js", "js/relatorio.js",
@@ -10,7 +10,7 @@ const ARQUIVOS = [
   "fonts/barlow-condensed-latin-600-normal.woff2", "fonts/barlow-condensed-latin-700-normal.woff2",
   "icons/icone-192.png", "icons/icone-512.png", "icons/icone-maskable-512.png",
 ];
-self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())); });
+self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, { cache: "reload" })))) // "reload": pega do servidor, não da memória do navegador.then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
