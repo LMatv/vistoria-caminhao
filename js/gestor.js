@@ -1,4 +1,4 @@
-/* Área do gestor (com servidor): entrar com e-mail e senha, motoristas, caminhões e senha master.
+/* Área do gestor (com servidor): entrar com a senha master, motoristas, caminhões e troca da senha master.
    Funciona no celular e no computador. Usa a tela genérica "tela-painel" do index.html.            */
 const Gestor = (() => {
   function painel(titulo, sub, voltar) {
@@ -34,27 +34,41 @@ const Gestor = (() => {
     const logado = await tentar(() => Nuvem.gestorLogado(), corpo);
     if (logado === undefined) return;
     if (!logado) {
-      corpo.innerHTML = `<form class="cartao" id="form-gestor">
-        <p class="aviso-master">Entre com o e-mail e a senha de gestor. O motorista não precisa disso: ele só toca no próprio nome.</p>
-        <div class="campo"><label for="g-email">E-mail</label><input id="g-email" type="email" autocomplete="username" required inputmode="email"></div>
-        <div class="campo"><label for="g-senha">Senha</label><input id="g-senha" type="password" autocomplete="current-password" required></div>
-        <button class="btn-grande" type="submit">Entrar como gestor</button>
+      // Só a senha master (a mesma que vincula os celulares). Sem senha master ainda: a primeira digitada vira a senha.
+      const existe = await tentar(() => Nuvem.temSenhaMasterAntesDeEntrar(), corpo);
+      if (existe === undefined) return;
+      const rotulo = existe ? "Entrar como gestor" : "Criar senha e entrar";
+      corpo.innerHTML = `<form class="cartao" id="form-gestor" autocomplete="off">
+        <div class="vincular-icone" aria-hidden="true">🔒</div>
+        <p class="aviso-master">${existe
+          ? "Digite a <b>senha master</b> para entrar na Área do gestor."
+          : "Primeira vez: crie a <b>senha master</b>. Ela abre a Área do gestor e vincula o celular de cada motorista."} O motorista não precisa disso: ele só toca no próprio nome.</p>
+        <div class="campo"><label for="g-senha">Senha master</label><input id="g-senha" type="password" inputmode="numeric" minlength="4" required autocomplete="off"></div>
+        ${existe ? "" : `<div class="campo"><label for="g-senha2">Repita a senha</label><input id="g-senha2" type="password" inputmode="numeric" minlength="4" required autocomplete="off"><small>Pelo menos 4 caracteres.</small></div>`}
+        <button class="btn-grande" type="submit">${rotulo}</button>
       </form>`;
       $("#form-gestor").onsubmit = async e => {
         e.preventDefault();
+        const s = $("#g-senha").value;
+        if (s.length < 4) return toast("A senha precisa ter pelo menos 4 caracteres.");
+        if (!existe && s !== $("#g-senha2").value) return toast("As duas senhas não são iguais. Digite de novo.");
         const b = e.submitter || $("#form-gestor button"); b.disabled = true; b.textContent = "Entrando…";
         try {
-          await Nuvem.entrarGestor($("#g-email").value, $("#g-senha").value); toast("Bem-vindo!");
+          if (!await Nuvem.entrarGestor(s)) {
+            toast("Senha master errada."); $("#g-senha").value = ""; $("#g-senha").focus();
+            b.disabled = false; b.textContent = rotulo; return;
+          }
+          toast(existe ? "Bem-vindo!" : "Senha master criada. Bem-vindo!");
           const depois = sessionStorage.getItem("vc.depoisLogin"); sessionStorage.removeItem("vc.depoisLogin");
           depois ? ir(depois, true) : inicio();
         }
-        catch (err) { toast(Nuvem.mensagem(err)); b.disabled = false; b.textContent = "Entrar como gestor"; }
+        catch (err) { toast(Nuvem.mensagem(err)); b.disabled = false; b.textContent = rotulo; }
       };
-      return $("#g-email").focus();
+      return $("#g-senha").focus();
     }
-    const [ms, cs, temSenha, email] = await Promise.all([
+    const [ms, cs, temSenha] = await Promise.all([
       tentar(() => Nuvem.adm.motoristas()), tentar(() => Nuvem.adm.caminhoes()),
-      tentar(() => Nuvem.adm.temSenhaMaster()), Nuvem.emailGestor(),
+      tentar(() => Nuvem.adm.temSenhaMaster()),
     ]);
     const ativos = l => (l || []).filter(x => x.ativo).length;
     corpo.innerHTML = `
@@ -65,7 +79,7 @@ const Gestor = (() => {
         <button data-ir="/gestor/caminhoes"><span class="ic" aria-hidden="true">🚚</span><span>Caminhões<small>${ativos(cs)} ativos</small></span><span class="seta">›</span></button>
         <button data-ir="/gestor/senha"><span class="ic" aria-hidden="true">🔑</span><span>Senha master<small>${temSenha ? "Criada · trocar" : "Ainda não criada"}</small></span><span class="seta">›</span></button>
       </nav>
-      <p class="rodape-gestor">Logado como <b>${esc(email)}</b> · <button class="link-sair" id="g-sair">Sair</button></p>`;
+      <p class="rodape-gestor">Você está na <b>Área do gestor</b> · <button class="link-sair" id="g-sair">Sair</button></p>`;
     corpo.querySelectorAll("[data-ir]").forEach(b => b.onclick = () => ir(b.dataset.ir));
     $("#g-sair").onclick = async () => { await Nuvem.sairGestor(); toast("Você saiu da área do gestor."); inicio(); };
   }
