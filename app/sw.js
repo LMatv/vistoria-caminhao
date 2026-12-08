@@ -1,6 +1,6 @@
 /* Funciona sem internet: guarda os arquivos do app no celular.
    Sempre tenta a versão nova primeiro; se não tiver sinal, usa a guardada. */
-const CACHE = "vistoria-v9";
+const CACHE = "vistoria-v10";
 const ARQUIVOS = [
   "./", "index.html", "css/app.css", "manifest.webmanifest",
   "js/config.js", "js/dados.js", "js/desenhos.js", "js/banco.js", "js/fotos.js", "js/relatorio.js",

@@ -96,7 +96,7 @@ Por enquanto as rotas ficam salvas **no aparelho do gerente**. Quando o servidor
 
 Com o servidor ligado:
 - A lista de motoristas é **uma só para todos os celulares**. O gestor cadastra no computador e o nome aparece no celular.
-- O gestor entra em **Área do gestor** com **e-mail e senha** (motoristas, caminhões e senha master).
+- O gestor entra em **Área do gestor** só com a **senha master** (sem e-mail). Na primeira vez, a senha digitada ali vira a senha master.
 - O motorista continua **tocando no próprio nome**. Na **primeira vez num celular**, o gestor digita a **senha master** para vincular aquele celular ao motorista. Depois o celular lembra sozinho. Assim ninguém entra com o nome de outro.
 - Celular perdido? Área do gestor → Motoristas → abra o nome → **Desvincular celulares**.
 - A vistoria continua no celular e funciona **sem internet**. O celular só precisa de internet na primeira vez (para buscar a lista e vincular).
@@ -104,15 +104,11 @@ Com o servidor ligado:
 ### 1. Criar o projeto no Supabase (grátis)
 1. Entre em https://supabase.com → **New project**. Nome: `vistoria-amazonas`. Região: **South America (São Paulo)**. Anote a senha do banco num lugar seguro.
 2. **Authentication → Sign In / Providers**: deixe **Email** ligado e ligue **Allow anonymous sign-ins** (é o login invisível do celular do motorista).
-3. **SQL Editor → New query**: cole todo o conteúdo de `supabase/migrations/20261203000001_inicial.sql` e clique **Run**. Deve aparecer "Success".
-4. **Authentication → Users → Add user → Create new user**: e-mail e senha do gestor (marque *Auto Confirm User*).
-5. De volta ao **SQL Editor**, rode (trocando o e-mail):
-   ```sql
-   insert into perfis (user_id, papel) select id, 'gestor' from auth.users where email = 'EMAIL-DO-GESTOR';
-   ```
-6. **Project Settings → API**: copie a **Project URL** e a chave **anon public** e me mande (ou cole em `app/js/config.js`). Essas duas são públicas.
+3. **SQL Editor → New query**: rode, um de cada vez e nesta ordem, os arquivos de `supabase/migrations/` (cole o conteúdo e clique **Run**). Deve aparecer "Success".
+4. (Não precisa criar usuário de gestor: a Área do gestor entra com a senha master.)
+5. **Project Settings → API**: copie a **Project URL** e a chave **anon public** e me mande (ou cole em `app/js/config.js`). Essas duas são públicas.
    **Nunca** mande nem cole no app a chave **service_role** (secreta).
-7. A localização da loja (Av. Heráclito Graça, 111) está **aproximada** no banco; ela será conferida no mapa na fase 2.
+6. A localização da loja (Av. Heráclito Graça, 111) está **aproximada** no banco; ela será conferida no mapa na fase 2.
 
 ### 2. Criar o projeto no Google Cloud (para a fase 2; pode fazer já)
 1. https://console.cloud.google.com → **Novo projeto** `vistoria-amazonas`.
@@ -126,8 +122,8 @@ Com o servidor ligado:
 5. Em **APIs e serviços → Cotas**, limite cada API por dia (ex.: Routes 300/dia, Places 500/dia) para nunca ter surpresa.
 
 ### 3. Primeiro uso
-1. No computador, abra o app → **Área do gestor** → entre com o e-mail e a senha.
-2. Crie a **senha master** (o app pede logo na primeira vez).
+1. No computador, abra o app → **Área do gestor**.
+2. Na primeira vez, crie a **senha master** ali mesmo (digite duas vezes). Depois, é só ela para entrar.
 3. **Motoristas**: cadastre os nomes (ou toque em **Importar** para trazer os nomes que já estavam neste celular).
 4. **Caminhões**: cadastre as placas dos 5 caminhões.
 5. No celular do motorista: toque no nome → você digita a senha master → pronto.

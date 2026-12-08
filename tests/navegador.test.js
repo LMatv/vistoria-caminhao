@@ -187,23 +187,22 @@ test("aba Rotas: só o gerente entra (senha master) e monta a rota do motorista"
 
 test("com servidor: gestor cadastra, celular vincula com senha master, vistoria sem internet", async () => {
   const nuvem = new SupabaseFalso("https://teste.supabase.co");
-  nuvem.criarGestor("lucas@empresa.com", "segredo123");
-
-  // ---- "Computador" do gestor
+  // ---- "Computador" do gestor: sem e-mail; a primeira senha digitada vira a senha master
   const pc = await novoCelular({ nuvem });
   const g = pc.page;
   await g.goto(base);
   await g.locator("#btn-gerenciar", { hasText: "Área do gestor" }).click();
-  await g.fill("#g-email", "lucas@empresa.com"); await g.fill("#g-senha", "errada");
-  await g.click("#form-gestor button");
-  await toast(g).filter({ hasText: "E-mail ou senha errados" }).waitFor();
-  await g.fill("#g-senha", "segredo123");
+  await g.locator("#form-gestor button", { hasText: "Criar senha e entrar" }).waitFor();
+  await g.fill("#g-senha", "9876"); await g.fill("#g-senha2", "9876");
   await g.click("#form-gestor button");
   await g.locator(".menu-gestor").waitFor();
-  assert.ok(await g.locator(".rascunho", { hasText: "Crie a senha master" }).isVisible(), "pede para criar a senha master");
-  await g.click("[data-ir='/gestor/senha']");
-  await g.fill("#m-senha1", "9876"); await g.fill("#m-senha2", "9876");
-  await g.click("#form-master button");
+  assert.ok(!(await g.locator(".rascunho", { hasText: "Crie a senha master" }).count()), "senha master já criada no primeiro acesso");
+  // Saiu e voltou: senha errada não entra, senha certa entra
+  await g.click("#g-sair");
+  await g.locator("#form-gestor button", { hasText: "Entrar como gestor" }).waitFor();
+  await g.fill("#g-senha", "1111"); await g.click("#form-gestor button");
+  await toast(g).filter({ hasText: "Senha master errada" }).waitFor();
+  await g.fill("#g-senha", "9876"); await g.click("#form-gestor button");
   await g.locator(".menu-gestor").waitFor();
   await g.click("[data-ir='/gestor/motoristas']");
   for (const nome of ["João Silva", "Maria Souza"]) {

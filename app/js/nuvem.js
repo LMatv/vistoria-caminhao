@@ -28,6 +28,7 @@ const Nuvem = (() => {
     muitas_tentativas: "Muitas senhas erradas. Espere 15 minutos e tente de novo.",
     motorista_inexistente: "Esse motorista não está mais cadastrado.",
     sessao_de_gestor: "Este aparelho está logado como gestor.",
+    sessao_de_motorista: "Esta sessão é de motorista. Saia e entre de novo na Área do gestor.",
     so_gestor: "Só o gestor pode fazer isso.",
     senha_curta: "A senha precisa ter pelo menos 4 caracteres.",
     "23505": "Já existe um cadastro com esse nome/placa.",
@@ -90,16 +91,31 @@ const Nuvem = (() => {
     if (!data.session) { papelGestor = null; return false; }
     if (papelGestor === data.session.user.id) return true;
     const sou = ok(await gestor().rpc("sou"));
-    if (sou?.papel !== "gestor") { await gestor().auth.signOut(); return false; }
+    // Sessão anônima sem papel de gestor fica guardada (é usada para digitar a senha); a antiga, de e-mail, sai.
+    if (sou?.papel !== "gestor") { if (!data.session.user?.is_anonymous) await gestor().auth.signOut(); return false; }
     papelGestor = data.session.user.id;
     return true;
   }
-  async function entrarGestor(email, senha) {
-    ok(await gestor().auth.signInWithPassword({ email: email.trim(), password: senha }));
-    if (!await gestorLogado()) throw new Error("Este e-mail não tem perfil de gestor. Veja o COMO-USAR.md (passo do SQL do gestor).");
+  // Sessão própria do aparelho do gestor (anônima). A senha master certa transforma essa sessão em gestor.
+  async function sessaoGestor() {
+    const { data } = await gestor().auth.getSession();
+    if (data.session) return data.session;
+    return ok(await gestor().auth.signInAnonymously()).session;
+  }
+  // Já existe senha master? (Se não existir, a primeira senha digitada na Área do gestor vira a senha master.)
+  async function temSenhaMasterAntesDeEntrar() {
+    await sessaoGestor();
+    return ok(await gestor().rpc("tem_senha_master"));
+  }
+  async function entrarGestor(senha) {
+    await sessaoGestor();
+    const r = ok(await gestor().rpc("entrar_gestor", { p_senha: senha }));
+    if (!r?.ok) return false;
+    papelGestor = null;
+    if (!await gestorLogado()) throw new Error("Não consegui confirmar o acesso de gestor. Tente de novo.");
+    return true;
   }
   async function sairGestor() { papelGestor = null; await gestor().auth.signOut(); }
-  async function emailGestor() { const { data } = await gestor().auth.getSession(); return data.session?.user?.email || ""; }
 
   const G = () => gestor();
   const adm = {
@@ -122,6 +138,6 @@ const Nuvem = (() => {
     ativa, mensagem, atualizar, vincular,
     motoristas: () => ler(L.motoristas, []),
     vinculo: () => ler(L.vinculo, null),
-    gestorLogado, entrarGestor, sairGestor, emailGestor, adm,
+    gestorLogado, entrarGestor, sairGestor, temSenhaMasterAntesDeEntrar, adm,
   };
 })();

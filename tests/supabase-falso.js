@@ -82,6 +82,13 @@ class SupabaseFalso {
           return json(200, { ok: true, motorista_id: m.id, nome: m.nome });
         }
         case "tem_senha_master": return json(200, !!this.senhaMaster);
+        case "entrar_gestor": {
+          if (perfil?.papel === "motorista") return erro("sessao_de_motorista");
+          if (!this.senhaMaster) { if (String(corpo.p_senha || "").length < 4) return erro("senha_curta"); this.senhaMaster = corpo.p_senha; }
+          else if (corpo.p_senha !== this.senhaMaster) return json(200, { ok: false });
+          this.perfis.set(uid, { papel: "gestor" });
+          return json(200, { ok: true });
+        }
         case "definir_senha_master":
           if (!this.gestor(uid)) return erro("so_gestor");
           this.senhaMaster = corpo.p_nova; return route.fulfill({ status: 204, headers: cors });
