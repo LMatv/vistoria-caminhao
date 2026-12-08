@@ -4,7 +4,7 @@
    NUNCA coloque aqui a "service_role key" do Supabase nem a chave do servidor do Google (Routes).
    Deixando em branco, o app funciona como antes: só a vistoria, sem servidor.               */
 const CONFIG = {
-  supabaseUrl: "",        // ex.: "https://abcdefgh.supabase.co"
-  supabaseAnon: "",       // Supabase → Settings → API → "anon public"
+  supabaseUrl: "https://gvjdbyyidmnkfnqbulgm.supabase.co",           // projeto vistoria-amazonas (São Paulo)
+  supabaseAnon: "sb_publishable_HPsu9po04dqwvoVJ1FwDSw_yW8ai2Cv",   // Supabase → Settings → API Keys → "Publishable key"
   googleMapsKey: "",      // chave do NAVEGADOR (restrita a lmatv.github.io e localhost)
 };
